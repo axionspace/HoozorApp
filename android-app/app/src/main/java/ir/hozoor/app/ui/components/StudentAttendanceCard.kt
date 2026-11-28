@@ -124,8 +124,7 @@ fun StudentAttendanceCard(
                         val dotBg by animateColorAsState(statusPrimaryColor(eff), spring(stiffness = Spring.StiffnessMedium), label = "db$i")
                         val dotFg by animateColorAsState(statusOnColor(eff), spring(stiffness = Spring.StiffnessMedium), label = "df$i")
                         Surface(
-                            shape = CircleShape,
-                            color = dotBg,
+                            shape = CircleShape, color = dotBg,
                             border = if (isAct) BorderStroke(1.8.dp, Color.White) else null,
                             shadowElevation = if (isAct) 2.dp else 0.dp,
                             modifier = Modifier.size(21.dp)
@@ -144,8 +143,7 @@ fun StudentAttendanceCard(
                 val bColor = if (isLateBanner) StatusColors.Late else StatusColors.LeftClass
                 Surface(
                     onClick = { onRequestTimedStatus(student.currentStatus) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = bColor.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(12.dp), color = bColor.copy(alpha = 0.14f),
                     border = BorderStroke(1.dp, bColor.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 ) {

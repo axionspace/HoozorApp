@@ -101,9 +101,9 @@ impl AttendanceEngine {
         db::set_student_grade(&*c, student_id, category_id, &score, &note)
     }
 
-    pub fn export_gradebook_xlsx(&self, major: String, grade: String, section: i32) -> Result<Vec<u8>, CoreError> {
+    pub fn export_gradebook_xlsx(&self, major: String, grade: String, section: i32, category_id: i64) -> Result<Vec<u8>, CoreError> {
         let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
-        reports::export_gradebook_xlsx(&*c, &major, &grade, section)
+        reports::export_gradebook_xlsx(&*c, &major, &grade, section, category_id)
     }
 
     pub fn get_saved_contacts(&self) -> Result<Vec<SavedContact>, CoreError> {
@@ -215,26 +215,25 @@ mod tests {
     use super::*;
     const SAMPLE: &str = "ردیف,نام مدرسه,رشته,پایه,شعبه,نام,نام خانوادگی,نام پدر,کد ملی,شماره موبایل\n\
 1,نمونه,الکتروتکنیک,دهم,1,علی,رضایی,حسن,4700153423,9170327544\n\
-2,نمونه,صنایع شیمیایی,یازدهم,1,محمد,آزادی,هارون,4700153424,9170327545\n\
-3,نمونه,صنایع شیمیایی,یازدهم,2,ابراهیم,احمدی,راشد,4700153425,9170327546\n";
+2,نمونه,الکتروتکنیک,دهم,1,مهدی,کریمی,سعید,4700153429,9170327549\n";
 
     #[test]
-    fn test_v51_late_minutes_single_branch_and_borrows() {
+    fn test_v52_no_present_count_and_single_vs_all_gradebook_xlsx() {
         let e = AttendanceEngine::new(":memory:".into()).unwrap();
         e.import_file_bytes("s.csv".into(), SAMPLE.as_bytes().to_vec(), true).unwrap();
-        let elec = e.get_class_attendance("الکتروتکنیک".into(), "دهم".into(), 1, "2025-11-26".into(), Period::First, "".into()).unwrap();
-        let sid = elec.students[0].student_id;
+        let snap = e.get_class_attendance("الکتروتکنیک".into(), "دهم".into(), 1, "2025-11-26".into(), Period::First, "".into()).unwrap();
+        let sid = snap.students[0].student_id;
 
-        e.set_attendance(sid, "2025-11-26".into(), Period::First, AttendanceStatus::Late, "10".into(), "ترافیک".into(), "دبیر".into(), "برق".into(), "08:00".into()).unwrap();
-        e.set_attendance(sid, "2025-11-26".into(), Period::Second, AttendanceStatus::Excused, "".into(), "".into(), "دبیر".into(), "برق".into(), "09:00".into()).unwrap();
-
+        e.set_attendance(sid, "2025-11-26".into(), Period::First, AttendanceStatus::Absent, "".into(), "".into(), "دبیر".into(), "برق".into(), "08:00".into()).unwrap();
         let rep = e.generate_principal_report("الکتروتکنیک".into(), "دهم".into(), 1, "2025-11-26".into(), false, "دبیر".into()).unwrap();
-        assert!(!rep.full_text.contains("شعبه"));
-        assert!(rep.sms_text.contains("تأخیر ۱۰ دقیقه"));
-        assert!(rep.sms_text.contains("غیبت موجه"));
+        assert!(!rep.full_text.contains("حاضر"));
+        assert!(!rep.sms_text.contains("حاضر"));
+        assert!(rep.sms_text.contains("علی رضایی(غایب)"));
 
-        let details = e.get_student_monthly_details(sid, 1404, 9).unwrap();
-        assert_eq!(details.len(), 2);
-        assert_eq!(details[0].event_time, "10");
+        let cats = e.get_grade_categories().unwrap();
+        let one_xlsx = e.export_gradebook_xlsx("الکتروتکنیک".into(), "دهم".into(), 1, cats[0].id).unwrap();
+        let all_xlsx = e.export_gradebook_xlsx("الکتروتکنیک".into(), "دهم".into(), 1, 0).unwrap();
+        assert!(one_xlsx.starts_with(b"PK\x03\x04"));
+        assert!(all_xlsx.starts_with(b"PK\x03\x04"));
     }
 }

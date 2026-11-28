@@ -24,7 +24,6 @@ fn build_multi_section_map(all: &[ClassGroup]) -> HashMap<(String, String), bool
     sets.into_iter().map(|(k, v)| (k, v.len() > 1)).collect()
 }
 
-/// نمایش تأخیر بر اساس دقیقه (مثلاً: «تأخیر ۱۰ دقیقه») و پشتیبانی از رکوردهای قدیمی ساعتی
 fn late_suffix(val: &str, note: &str) -> String {
     let clean = val.trim();
     let t = to_persian_digits(clean);
@@ -91,6 +90,7 @@ pub fn generate_period_group_message(conn: &Connection, major: &str, grade: &str
     Ok(msg)
 }
 
+/// گزارش مدیر (بدون نمایش تعداد حاضرین — فقط اسامی غایبین، تأخیری‌ها، غیبت موجه و خروج از کلاس)
 pub fn generate_principal_report(conn: &Connection, major: Option<&str>, grade: Option<&str>, section: Option<i32>, date_iso: &str, teacher: &str) -> Result<PrincipalReportBundle, CoreError> {
     let all = db::get_classes(conn)?;
     let multi = build_multi_section_map(&all);
@@ -105,7 +105,7 @@ pub fn generate_principal_report(conn: &Connection, major: Option<&str>, grade: 
     let school = &classes[0].school_name;
     let is_whole = classes.len() > 1;
 
-    let mut full = format!("📋 گزارش حضور و غیاب {school}\n📅 تاریخ: {jf}\n");
+    let mut full = format!("📋 گزارش غیبت {school}\n📅 تاریخ: {jf}\n");
     if !teacher.trim().is_empty() { full.push_str(&format!("👤 دبیر: {}\n", teacher.trim())); }
     let mut sms = if is_whole { format!("گزارش {school} ({js})\n") } else {
         let c = &classes[0];
@@ -145,10 +145,9 @@ pub fn generate_principal_report(conn: &Connection, major: Option<&str>, grade: 
         let mut per_p = Vec::new();
         let mut has_issue = !fd_full.is_empty();
         for &p in &active {
-            let (mut fi, mut si, mut pcnt) = (Vec::new(), Vec::new(), 0i32);
+            let (mut fi, mut si) = (Vec::new(), Vec::new());
             for s in &snaps[p].students {
                 let st = s.period_statuses[p];
-                if matches!(st, AttendanceStatus::Present | AttendanceStatus::Unmarked) { pcnt += 1; }
                 if fd_ids.contains(&s.student_id) { continue; }
                 match st {
                     AttendanceStatus::Absent => { tpa += 1; has_issue = true; fi.push(format!("{} {} (غایب)", s.first_name, s.last_name)); si.push(format!("{} {}(غایب)", s.first_name, s.last_name)); }
@@ -168,7 +167,7 @@ pub fn generate_principal_report(conn: &Connection, major: Option<&str>, grade: 
                     _ => {}
                 }
             }
-            per_p.push((p, pcnt, fi, si));
+            if !fi.is_empty() { per_p.push((p, fi, si)); }
         }
         tfd += fd_full.len() as i32;
 
@@ -181,37 +180,28 @@ pub fn generate_principal_report(conn: &Connection, major: Option<&str>, grade: 
         } else { full.push_str("────────────────────\n"); }
 
         if !has_issue {
-            let n = to_persian_digits(&snaps[0].students.len().to_string());
-            full.push_str(&format!("✅ همه {n} دانش‌آموز حاضر بودند.\n"));
-            sms.push_str(&format!("وضعیت: همه {n} نفر حاضر\n"));
+            full.push_str("✅ غایب یا تأخیری ثبت نشده است.\n");
+            sms.push_str("غایب یا تأخیری ثبت نشده است.\n");
             continue;
         }
         if !fd_full.is_empty() {
-            full.push_str(&format!("🔴 غایبین کل روز ({} نفر):\n", to_persian_digits(&fd_full.len().to_string())));
+            full.push_str("🔴 غایبین کل روز:\n");
             for x in &fd_full { full.push_str(&format!("• {x}\n")); }
             sms.push_str(&format!("غایب کل روز: {}\n", fd_sms.join("، ")));
         }
-        for (p, pcnt, fi, si) in per_p {
-            let pf = to_persian_digits(&pcnt.to_string());
-            if fi.is_empty() {
-                if !is_whole {
-                    full.push_str(&format!("\n🔔 {} ({pf} حاضر):\n• بقیه همه حاضر بودند\n", P_FULL[p]));
-                    sms.push_str(&format!("{}: بقیه حاضر ({pf} نفر)\n", P_SMS[p]));
-                }
-            } else {
-                full.push_str(&format!("\n🔔 {} ({pf} حاضر):\n", P_FULL[p]));
-                for x in &fi { full.push_str(&format!("• {x}\n")); }
-                sms.push_str(&format!("{}: {} | {pf} حاضر\n", P_SMS[p], si.join("، ")));
-            }
+        for (p, fi, si) in per_p {
+            full.push_str(&format!("\n🔔 {}:\n", P_FULL[p]));
+            for x in &fi { full.push_str(&format!("• {x}\n")); }
+            sms.push_str(&format!("{}: {}\n", P_SMS[p], si.join("، ")));
         }
     }
 
     if !any_data {
-        full.push_str("\nهنوز تغییری ثبت نشده است (پیش‌فرض همه حاضر).");
-        sms.push_str("وضعیت: همه حاضر");
+        full.push_str("\nغایب یا تأخیری ثبت نشده است.");
+        sms.push_str("غایب یا تأخیری ثبت نشده است.");
     } else if is_whole && tfd == 0 && tpa == 0 && tla == 0 && tlc == 0 {
-        full.push_str("\n✅ امروز در همه کلاس‌های ثبت‌شده همه دانش‌آموزان حاضر بودند.");
-        sms.push_str("وضعیت کل: همه حاضر");
+        full.push_str("\n✅ امروز هیچ غایب یا تأخیری ثبت نشده است.");
+        sms.push_str("امروز غایب یا تأخیری ثبت نشده است.");
     }
     Ok(PrincipalReportBundle { full_text: full.trim().into(), sms_text: sms.trim().into(), full_day_absent_count: tfd, partial_absent_count: tpa, late_count: tla, left_class_count: tlc })
 }
@@ -285,32 +275,67 @@ pub fn export_daily_xlsx(conn: &Connection, major: &str, grade: &str, section: i
     wb.save_to_buffer().map_err(|e| CoreError::Import(e.to_string()))
 }
 
-pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, section: i32) -> Result<Vec<u8>, CoreError> {
-    let cats = db::get_grade_categories(conn)?;
+/// خروجی اکسل دفتر نمره:
+/// اگر category_id > 0 باشد فقط همان عنوان (تگ) انتخاب‌شده + ستون توضیحات خروجی گرفته می‌شود؛
+/// اگر category_id <= 0 باشد کل عناوین (تگ‌ها) کنار هم خروجی گرفته می‌شوند.
+pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, section: i32, category_id: i64) -> Result<Vec<u8>, CoreError> {
+    let all_cats = db::get_grade_categories(conn)?;
+    let cats: Vec<_> = if category_id > 0 {
+        all_cats.into_iter().filter(|c| c.id == category_id).collect()
+    } else {
+        all_cats
+    };
+    if cats.is_empty() { return Err(CoreError::InvalidInput("عنوان نمره‌ای برای خروجی پیدا نشد".into())); }
+
     let snap = db::get_class_attendance(conn, major, grade, section, "2025-10-12", Period::First, "")?;
-    let mut score_map: HashMap<(i64, i64), String> = HashMap::new();
-    for c in &cats {
-        for r in db::get_class_grades(conn, major, grade, section, c.id)? {
-            if !r.score.is_empty() { score_map.insert((r.student_id, c.id), r.score); }
-        }
-    }
     let mut wb = Workbook::new();
     let sh = wb.add_worksheet();
     let mut used = HashSet::new();
-    sh.set_name(&unique_name(&format!("نمرات {} {}", grade, section), &mut used)).map_err(|e| CoreError::Import(e.to_string()))?;
+    let sheet_title = if cats.len() == 1 { cats[0].name.clone() } else { format!("کل نمرات {} {}", grade, section) };
+    sh.set_name(&unique_name(&sheet_title, &mut used)).map_err(|e| CoreError::Import(e.to_string()))?;
     sh.set_right_to_left(true);
+
     let hf = Format::new().set_bold().set_font_name("Vazirmatn").set_background_color(Color::RGB(0x4C1D95)).set_font_color(Color::White).set_align(FormatAlign::Center);
     let cf = Format::new().set_font_name("Vazirmatn").set_align(FormatAlign::Center);
-    for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر"].iter().enumerate() { let _ = sh.write_string_with_format(0, c as u16, *h, &hf); }
-    for (ci, cat) in cats.iter().enumerate() { let _ = sh.write_string_with_format(0, (4 + ci) as u16, &cat.name, &hf); }
-    for (idx, s) in snap.students.iter().enumerate() {
-        let r = (idx + 1) as u32;
-        let _ = sh.write_number_with_format(r, 0, (idx + 1) as f64, &cf);
-        let _ = sh.write_string_with_format(r, 1, &s.first_name, &cf);
-        let _ = sh.write_string_with_format(r, 2, &s.last_name, &cf);
-        let _ = sh.write_string_with_format(r, 3, &s.father_name, &cf);
-        for (ci, cat) in cats.iter().enumerate() {
-            if let Some(sc) = score_map.get(&(s.student_id, cat.id)) { let _ = sh.write_string_with_format(r, (4 + ci) as u16, sc, &cf); }
+
+    if cats.len() == 1 {
+        let cat = &cats[0];
+        let rows = db::get_class_grades(conn, major, grade, section, cat.id)?;
+        let mut by_id: HashMap<i64, (String, String)> = HashMap::new();
+        for r in rows { by_id.insert(r.student_id, (r.score, r.note)); }
+
+        for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر", "کد ملی", cat.name.as_str(), "توضیحات"].iter().enumerate() {
+            let _ = sh.write_string_with_format(0, c as u16, *h, &hf);
+        }
+        for (idx, s) in snap.students.iter().enumerate() {
+            let r = (idx + 1) as u32;
+            let (sc, nt) = by_id.get(&s.student_id).cloned().unwrap_or_default();
+            let _ = sh.write_number_with_format(r, 0, (idx + 1) as f64, &cf);
+            let _ = sh.write_string_with_format(r, 1, &s.first_name, &cf);
+            let _ = sh.write_string_with_format(r, 2, &s.last_name, &cf);
+            let _ = sh.write_string_with_format(r, 3, &s.father_name, &cf);
+            let _ = sh.write_string_with_format(r, 4, &s.national_id, &cf);
+            let _ = sh.write_string_with_format(r, 5, &sc, &cf);
+            let _ = sh.write_string_with_format(r, 6, &nt, &cf);
+        }
+    } else {
+        let mut score_map: HashMap<(i64, i64), String> = HashMap::new();
+        for c in &cats {
+            for r in db::get_class_grades(conn, major, grade, section, c.id)? {
+                if !r.score.is_empty() { score_map.insert((r.student_id, c.id), r.score); }
+            }
+        }
+        for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر"].iter().enumerate() { let _ = sh.write_string_with_format(0, c as u16, *h, &hf); }
+        for (ci, cat) in cats.iter().enumerate() { let _ = sh.write_string_with_format(0, (4 + ci) as u16, &cat.name, &hf); }
+        for (idx, s) in snap.students.iter().enumerate() {
+            let r = (idx + 1) as u32;
+            let _ = sh.write_number_with_format(r, 0, (idx + 1) as f64, &cf);
+            let _ = sh.write_string_with_format(r, 1, &s.first_name, &cf);
+            let _ = sh.write_string_with_format(r, 2, &s.last_name, &cf);
+            let _ = sh.write_string_with_format(r, 3, &s.father_name, &cf);
+            for (ci, cat) in cats.iter().enumerate() {
+                if let Some(sc) = score_map.get(&(s.student_id, cat.id)) { let _ = sh.write_string_with_format(r, (4 + ci) as u16, sc, &cf); }
+            }
         }
     }
     sh.autofit();

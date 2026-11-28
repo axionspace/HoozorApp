@@ -112,6 +112,10 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     var showDeleteClassDialog by remember { mutableStateOf(false) }
     var pendingBackupBytes by remember { mutableStateOf<ByteArray?>(null) }
 
+    val selectedCatName = remember(state.gradeCategories, state.selectedGradeCategoryId) {
+        state.gradeCategories.find { it.id == state.selectedGradeCategoryId }?.name.orEmpty()
+    }
+
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         val name = FileShareHelper.resolveFileName(context, uri)
@@ -245,7 +249,11 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                                     searchQuery = state.gradebookSearchQuery, onSearchChange = viewModel::updateGradebookSearch,
                                     onSelectCategory = viewModel::selectGradeCategory, onAddCategory = viewModel::addGradeCategory,
                                     onDeleteCategory = viewModel::deleteGradeCategory, onSaveGrade = viewModel::setStudentGrade,
-                                    onExportGradebookExcel = { viewModel.exportGradebookExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل دفتر نمره") } }
+                                    onExportGradebookExcel = { onlySelected ->
+                                        viewModel.exportGradebookExcel(onlySelected) { n, b ->
+                                            FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل دفتر نمره")
+                                        }
+                                    }
                                 )
                                 2 -> MonthlyReportContent(
                                     majors = state.majors, selectedMajor = state.selectedMajor,
@@ -358,6 +366,7 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
             students = state.students,
             savedContacts = state.savedContacts,
             backupStats = state.backupStats,
+            selectedCategoryName = selectedCatName,
             wholeSchool = state.reportWholeSchool,
             recipientName = state.recipientName,
             recipientPhone = state.principalPhone,
@@ -382,7 +391,11 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
             onNotifyParentSms = { st -> FileShareHelper.openSmsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
             onNotifyParentWhatsApp = { st -> FileShareHelper.openWhatsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
             onExportDailyExcel = { viewModel.exportDailyExcel(state.reportWholeSchool) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل حضور") } },
-            onExportGradebookExcel = { viewModel.exportGradebookExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل نمرات") } },
+            onExportGradebookExcel = { onlySelected ->
+                viewModel.exportGradebookExcel(onlySelected) { n, b ->
+                    FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل نمرات")
+                }
+            },
             onExportCsv = { viewModel.exportCurrentClassCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "فایل CSV") } },
             onExportTemplateExcel = { viewModel.exportTemplateExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "نمونه Excel") } },
             onSaveBackupToDevice = { viewModel.exportBackupJson { n, b -> pendingBackupBytes = b; saveBackupLauncher.launch(n) } },

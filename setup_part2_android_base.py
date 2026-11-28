@@ -45,8 +45,8 @@ android {
         applicationId = "ir.hozoor.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 6
-        versionName = "5.1.0"
+        versionCode = 7
+        versionName = "5.2.0"
     }
 
     signingConfigs {
@@ -173,6 +173,7 @@ dependencies {
 import android.app.Application
 import uniffi.hozoor_core.AttendanceEngine
 import java.io.File
+import java.util.Locale
 
 class HozoorApplication : Application() {
     lateinit var engine: AttendanceEngine
@@ -180,6 +181,7 @@ class HozoorApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        Locale.setDefault(Locale("fa", "IR"))
         engine = AttendanceEngine(File(filesDir, "hozoor_attendance.db").absolutePath)
     }
 }
@@ -189,8 +191,10 @@ class HozoorApplication : Application() {
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -204,10 +208,24 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.hozoor.app.ui.screens.AttendanceScreen
 import ir.hozoor.app.ui.state.AttendanceViewModel
 import ir.hozoor.app.ui.theme.HozoorExpressiveTheme
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+
+    /** قفل ریشه‌ای زبان فارسی و جهت RTL در سطح سیستم‌عامل اندروید تا هیچ دیالوگی روی گوشی ARM32 پرش LTR->RTL نداشته باشد */
+    override fun attachBaseContext(newBase: Context) {
+        val faLocale = Locale("fa", "IR")
+        Locale.setDefault(faLocale)
+        val config = Configuration(newBase.resources.configuration).apply {
+            setLocale(faLocale)
+            setLayoutDirection(faLocale)
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         enableEdgeToEdge()
         val app = application as HozoorApplication
         setContent {
@@ -274,10 +292,6 @@ object FileShareHelper {
         context.startActivity(Intent.createChooser(intent, chooserTitle))
     }
 
-    /**
-     * انتخابگر مطمئن مخاطبین برای همه برندها (شیائومی MIUI/HyperOS، سامسونگ، هواوی، آنر، اوپو، پیکسل).
-     * مستقیماً پکیج و کامپوننت اپ مخاطبین اصلی سیستم را پین می‌کند تا فایل منیجر شیائومی هیچ‌گاه باز نشود.
-     */
     fun createPickPhoneContactIntent(context: Context): Intent {
         val intent = Intent(Intent.ACTION_PICK).apply {
             type = ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE
@@ -305,7 +319,6 @@ object FileShareHelper {
         }
     }
 
-    /** استخراج ایمن نام و شماره با پشتیبانی کامل از ارقام فارسی/عربی، +98 و 0098 و تمام رام‌ها */
     fun extractPhoneContact(context: Context, uri: Uri): Pair<String, String>? {
         val proj = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
         val firstTry = runCatching {
@@ -319,7 +332,6 @@ object FileShareHelper {
         }.getOrNull()
         if (firstTry != null) return firstTry
 
-        // فالبک برای رام‌هایی که ستون متفاوتی برمی‌گردانند
         return runCatching {
             context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
@@ -777,9 +789,19 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         }
     }
 
-    fun exportGradebookExcel(onReady: (String, ByteArray) -> Unit) {
-        val cls = _uiState.value.selectedClass ?: return
-        viewModelScope.launch { onReady("grades_${cls.grade}_${cls.section}.xlsx", withContext(Dispatchers.IO) { engine.exportGradebookXlsx(cls.major, cls.grade, cls.section) }) }
+    /** خروجی اکسل دفتر نمره: فقط همین عنوان (onlySelectedCategory=true) یا کل عناوین (false) */
+    fun exportGradebookExcel(onlySelectedCategory: Boolean, onReady: (String, ByteArray) -> Unit) {
+        val st = _uiState.value
+        val cls = st.selectedClass ?: return
+        val catId = if (onlySelectedCategory) st.selectedGradeCategoryId else 0L
+        val catName = st.gradeCategories.find { it.id == st.selectedGradeCategoryId }?.name?.replace(" ", "_") ?: "selected"
+        val fileName = if (onlySelectedCategory) "grades_${catName}_${cls.grade}_${cls.section}.xlsx" else "grades_all_${cls.grade}_${cls.section}.xlsx"
+        viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) { engine.exportGradebookXlsx(cls.major, cls.grade, cls.section, catId) }
+                onReady(fileName, bytes)
+            } catch (e: Exception) { showMessage(e.message ?: "خطا در ساخت اکسل نمرات") }
+        }
     }
 
     fun saveContact(name: String, role: String, phone: String) {
@@ -952,7 +974,7 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8", newline="\n")
         print(f"Created: {rel}")
-    print(f"\nPart 2 (Android Base v5.1) done: {len(FILES)} files.")
+    print(f"\nPart 2 (Android Base v5.2) done: {len(FILES)} files.")
 
 
 if __name__ == "__main__":

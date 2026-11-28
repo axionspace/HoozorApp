@@ -37,10 +37,6 @@ object FileShareHelper {
         context.startActivity(Intent.createChooser(intent, chooserTitle))
     }
 
-    /**
-     * انتخابگر مطمئن مخاطبین برای همه برندها (شیائومی MIUI/HyperOS، سامسونگ، هواوی، آنر، اوپو، پیکسل).
-     * مستقیماً پکیج و کامپوننت اپ مخاطبین اصلی سیستم را پین می‌کند تا فایل منیجر شیائومی هیچ‌گاه باز نشود.
-     */
     fun createPickPhoneContactIntent(context: Context): Intent {
         val intent = Intent(Intent.ACTION_PICK).apply {
             type = ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE
@@ -68,7 +64,6 @@ object FileShareHelper {
         }
     }
 
-    /** استخراج ایمن نام و شماره با پشتیبانی کامل از ارقام فارسی/عربی، +98 و 0098 و تمام رام‌ها */
     fun extractPhoneContact(context: Context, uri: Uri): Pair<String, String>? {
         val proj = arrayOf(ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER)
         val firstTry = runCatching {
@@ -82,7 +77,6 @@ object FileShareHelper {
         }.getOrNull()
         if (firstTry != null) return firstTry
 
-        // فالبک برای رام‌هایی که ستون متفاوتی برمی‌گردانند
         return runCatching {
             context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) {

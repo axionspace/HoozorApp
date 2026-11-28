@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Grade
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Button
@@ -63,12 +64,15 @@ fun GradebookContent(
     onAddCategory: (String) -> Unit,
     onDeleteCategory: (Long) -> Unit,
     onSaveGrade: (Long, Long, String, String) -> Unit,
-    onExportGradebookExcel: () -> Unit,
+    onExportGradebookExcel: (onlySelectedCategory: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showAddCatDialog by remember { mutableStateOf(false) }
     var editingRow by remember { mutableStateOf<StudentGradeRow?>(null) }
 
+    val selectedCatName = remember(categories, selectedCategoryId) {
+        categories.find { it.id == selectedCategoryId }?.name.orEmpty()
+    }
     val filtered = remember(studentGrades, searchQuery) {
         val q = FileShareHelper.normalizePersianSearch(searchQuery)
         if (q.isEmpty()) studentGrades
@@ -95,9 +99,23 @@ fun GradebookContent(
                             FilterChip(selected = cat.id == selectedCategoryId, onClick = { onSelectCategory(cat.id) }, label = { Text(cat.name, fontWeight = if (cat.id == selectedCategoryId) FontWeight.ExtraBold else FontWeight.Medium) })
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = onExportGradebookExcel, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("خروجی اکسل دفتر نمره")
+                    // دو دکمه مجزا برای خروجی اکسل: فقط همین تگ انتخاب‌شده | کل تگ‌ها
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalButton(
+                            onClick = { onExportGradebookExcel(true) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
+                            Text(if (selectedCatName.isNotBlank()) "اکسل $selectedCatName" else "اکسل همین عنوان", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { onExportGradebookExcel(false) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
+                            Text("اکسل کل عناوین", maxLines = 1)
                         }
                         if (categories.size > 1 && selectedCategoryId > 0) {
                             IconButton(onClick = { onDeleteCategory(selectedCategoryId) }) { Icon(Icons.Rounded.Delete, "حذف عنوان", tint = MaterialTheme.colorScheme.error) }

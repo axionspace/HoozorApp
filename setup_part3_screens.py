@@ -177,10 +177,11 @@ private fun <T> AnimatedCategoryGrid(
 
     "android-app/app/src/main/java/ir/hozoor/app/ui/components/TimeWheelDialog.kt": r'''package ir.hozoor.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
@@ -192,6 +193,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -252,15 +254,16 @@ import kotlinx.coroutines.launch
 import uniffi.hozoor_core.AttendanceStatus
 import uniffi.hozoor_core.StudentAttendanceRow
 import java.time.LocalTime
+import java.util.Locale
 
 private val LATE_PRESET_MINUTES = listOf(5, 10, 15, 20, 30)
 private val LATE_REASONS = listOf("ترافیک / سرویس", "خواب ماندن", "هماهنگ با دفتر", "تأخیر غیرموجه")
 private val EXIT_REASONS = listOf("برنگشت", "با اجازه", "دفتر / معاون", "بهداشت / آبخوری")
 
 /**
- * دیالوگ مدرن انتخاب زمان:
- * - برای «تأخیر»: انتخاب مدت تأخیر به دقیقه (۱ تا ۱۲۰ دقیقه) + چیپ‌های ۵، ۱۰، ۱۵، ۲۰، ۳۰ دقیقه + تایپ دستی با لمس عدد بالا
- * - برای «خروج از کلاس»: چرخ ساعت و دقیقه (پیش‌فرض ساعت گوشی) با علامت `:` کاملاً وسط + تایپ دستی با لمس عدد بالا
+ * دیالوگ انتخاب زمان بدون هیچ لگ در ورود دستی:
+ * چرخ اسکرول و کادر تایپ دستی داخل یک قاب با ارتفاع ثابت (194dp) با Crossfade سبک جایگزین هم می‌شوند
+ * تا اندازه پنجره Dialog هیچ‌گاه تغییر نکند و روی گوشی‌های ضعیف هم کاملاً ۶۰ فریم و روان بماند.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -280,19 +283,19 @@ fun TimeWheelDialog(
     val scope = rememberCoroutineScope()
     val now = remember { LocalTime.now() }
 
-    // حالت تأخیر: دقیقه ۱..۱۲۰ (پیش‌فرض ۱۰ دقیقه)
-    val initLateMinutes = remember(student.eventTime, targetStatus) {
+    val normSaved = remember(student.eventTime) { FileShareHelper.normalizePersianSearch(student.eventTime) }
+
+    val initLateMinutes = remember(normSaved, targetStatus) {
         if (isLate && student.currentStatus == AttendanceStatus.LATE) {
-            student.eventTime.filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 120) ?: 10
+            normSaved.filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 120) ?: 10
         } else 10
     }
     var selectedLateMin by remember { mutableIntStateOf(initLateMinutes) }
     val lateWheelState = rememberLazyListState(initialFirstVisibleItemIndex = (initLateMinutes - 1).coerceIn(0, 119))
 
-    // حالت خروج: ساعت و دقیقه روی ساعت گوشی
-    val initClock = remember(student.eventTime, targetStatus) {
-        val useSaved = !isLate && student.currentStatus == AttendanceStatus.LEFT_CLASS && student.eventTime.contains(":")
-        val sp = if (useSaved) student.eventTime.split(":") else emptyList()
+    val initClock = remember(normSaved, targetStatus) {
+        val useSaved = !isLate && student.currentStatus == AttendanceStatus.LEFT_CLASS && normSaved.contains(":")
+        val sp = if (useSaved) normSaved.split(":") else emptyList()
         val h = sp.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: now.hour
         val m = sp.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: now.minute
         h to m
@@ -305,10 +308,10 @@ fun TimeWheelDialog(
     var note by remember { mutableStateOf(if (student.currentStatus == targetStatus) student.note else defaultReason) }
     var showManualInput by remember { mutableStateOf(false) }
     var manualMinText by remember { mutableStateOf(initLateMinutes.toString()) }
-    var manualHourText by remember { mutableStateOf(String.format("%02d", initClock.first)) }
-    var manualClockMinText by remember { mutableStateOf(String.format("%02d", initClock.second)) }
+    var manualHourText by remember { mutableStateOf(String.format(Locale.US, "%02d", initClock.first)) }
+    var manualClockMinText by remember { mutableStateOf(String.format(Locale.US, "%02d", initClock.second)) }
 
-    val formattedClock = String.format("%02d:%02d", selectedHour, selectedMinute)
+    val formattedClock = String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)
     val itemH = 44.dp
     val wheelBg = MaterialTheme.colorScheme.surfaceContainerLowest
 
@@ -330,6 +333,9 @@ fun TimeWheelDialog(
                         TextButton(
                             onClick = {
                                 val cur = LocalTime.now()
+                                selectedHour = cur.hour
+                                selectedMinute = cur.minute
+                                showManualInput = false
                                 scope.launch {
                                     hourState.animateScrollToItem(cur.hour)
                                     minState.animateScrollToItem(cur.minute)
@@ -346,12 +352,12 @@ fun TimeWheelDialog(
 
                 Spacer(Modifier.height(10.dp))
 
-                // عدد بزرگ بالا: قابل لمس برای وارد کردن دستی زمان!
+                // عدد بزرگ بالا: لمس = جابه‌جایی فوری و بدون لگ به حالت تایپ دستی
                 Surface(
                     onClick = {
                         manualMinText = selectedLateMin.toString()
-                        manualHourText = String.format("%02d", selectedHour)
-                        manualClockMinText = String.format("%02d", selectedMinute)
+                        manualHourText = String.format(Locale.US, "%02d", selectedHour)
+                        manualClockMinText = String.format(Locale.US, "%02d", selectedMinute)
                         showManualInput = !showManualInput
                     },
                     shape = RoundedCornerShape(20.dp),
@@ -371,119 +377,146 @@ fun TimeWheelDialog(
                         Icon(Icons.Rounded.Edit, "ورود دستی", tint = accent, modifier = Modifier.size(16.dp))
                     }
                 }
-                Text("برای وارد کردن دستی، روی عدد بالا بزنید", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
-
-                // باکس ورود دستی زمان (بازشو با لمس عدد بالا)
-                AnimatedVisibility(visible = showManualInput) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        if (isLate) {
-                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(
-                                    value = manualMinText,
-                                    onValueChange = { manualMinText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(3) },
-                                    label = { Text("دقیقه (۱ تا ۱۲۰)") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                FilledTonalButton(onClick = {
-                                    val m = manualMinText.toIntOrNull()?.coerceIn(1, 120) ?: selectedLateMin
-                                    selectedLateMin = m
-                                    showManualInput = false
-                                    scope.launch { lateWheelState.animateScrollToItem((m - 1).coerceIn(0, 119)) }
-                                }) { Text("اعمال") }
-                            }
-                        } else {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    OutlinedTextField(
-                                        value = manualHourText,
-                                        onValueChange = { manualHourText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(2) },
-                                        label = { Text("ساعت") }, singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Text(":", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                                    OutlinedTextField(
-                                        value = manualClockMinText,
-                                        onValueChange = { manualClockMinText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(2) },
-                                        label = { Text("دقیقه") }, singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    FilledTonalButton(onClick = {
-                                        val h = manualHourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour
-                                        val m = manualClockMinText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute
-                                        selectedHour = h; selectedMinute = m; showManualInput = false
-                                        scope.launch { hourState.animateScrollToItem(h); minState.animateScrollToItem(m) }
-                                    }) { Text("اعمال") }
-                                }
-                            }
-                        }
-                    }
-                }
+                Text(
+                    text = if (showManualInput) "عدد دلخواه را بنویسید و «اعمال» را بزنید" else "برای وارد کردن دستی، روی عدد بالا بزنید",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 3.dp)
+                )
 
                 Spacer(Modifier.height(10.dp))
 
-                // چرخ اسکرول مدرن (دقیقه‌ای برای تأخیر | ساعت:دقیقه با تراز دقیق `:` برای خروج)
+                // قاب ارتفاع ثابت (194dp): جلوگیری کامل از تغییر اندازه پنجره Dialog و حذف ۱۰۰٪ لگ انیمیشن
                 Surface(
                     shape = RoundedCornerShape(24.dp),
                     color = wheelBg,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().height(194.dp)
                 ) {
-                    if (isLate) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            // انتخاب سریع ۵، ۱۰، ۱۵، ۲۰، ۳۰ دقیقه
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                LATE_PRESET_MINUTES.forEach { preset ->
-                                    FilterChip(
-                                        selected = selectedLateMin == preset,
-                                        onClick = {
-                                            selectedLateMin = preset
-                                            scope.launch { lateWheelState.animateScrollToItem(preset - 1) }
-                                        },
-                                        label = { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) },
-                                        modifier = Modifier.weight(1f)
+                    Crossfade(
+                        targetState = showManualInput,
+                        animationSpec = tween(durationMillis = 140),
+                        label = "wheelManualCrossfade"
+                    ) { manual ->
+                        if (manual) {
+                            // پنل ورود دستی (در همان ارتفاع ثابت بدون هیچ لرزش)
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(16.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                if (isLate) {
+                                    OutlinedTextField(
+                                        value = manualMinText,
+                                        onValueChange = { manualMinText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(3) },
+                                        label = { Text("مدت تأخیر به دقیقه (۱ تا ۱۲۰)") },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                        shape = RoundedCornerShape(16.dp),
+                                        modifier = Modifier.fillMaxWidth()
                                     )
-                                }
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            ExpressiveWheelColumn(
-                                count = 120,
-                                startFrom = 1,
-                                listState = lateWheelState,
-                                itemH = itemH,
-                                wheelWidth = 150.dp,
-                                accent = accent,
-                                fadeBg = wheelBg,
-                                formatValue = { "${toPersianDigits(it.toString())} دقیقه" },
-                                onValueChange = { selectedLateMin = it }
-                            )
-                        }
-                    } else {
-                        // ردیف عنوان‌ها کاملاً جدا بالای چرخ‌ها تا علامت `:` در ردیف چرخ‌ها دقیقاً وسط باشد
-                        Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                                    Text("ساعت", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(90.dp))
-                                    Spacer(Modifier.width(28.dp))
-                                    Text("دقیقه", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(90.dp))
-                                }
-                                Spacer(Modifier.height(4.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().height(itemH * 3),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
-                                ) {
-                                    ExpressiveWheelColumn(24, 0, hourState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format("%02d", it)) }) { selectedHour = it }
-                                    Box(modifier = Modifier.width(28.dp).height(itemH * 3), contentAlignment = Alignment.Center) {
-                                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            Box(Modifier.size(7.dp).background(accent, CircleShape))
-                                            Box(Modifier.size(7.dp).background(accent, CircleShape))
+                                    Spacer(Modifier.height(12.dp))
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { showManualInput = false }, modifier = Modifier.weight(1f)) { Text("چرخ اسکرول") }
+                                        FilledTonalButton(
+                                            onClick = {
+                                                val m = manualMinText.toIntOrNull()?.coerceIn(1, 120) ?: selectedLateMin
+                                                selectedLateMin = m
+                                                showManualInput = false
+                                                scope.launch { lateWheelState.scrollToItem((m - 1).coerceIn(0, 119)) }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("اعمال", fontWeight = FontWeight.Bold) }
+                                    }
+                                } else {
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedTextField(
+                                                value = manualHourText,
+                                                onValueChange = { manualHourText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(2) },
+                                                label = { Text("ساعت (۰-۲۳)") }, singleLine = true,
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)
+                                            )
+                                            Text(":", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = accent)
+                                            OutlinedTextField(
+                                                value = manualClockMinText,
+                                                onValueChange = { manualClockMinText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(2) },
+                                                label = { Text("دقیقه (۰-۵۹)") }, singleLine = true,
+                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                                shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)
+                                            )
                                         }
                                     }
-                                    ExpressiveWheelColumn(60, 0, minState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format("%02d", it)) }) { selectedMinute = it }
+                                    Spacer(Modifier.height(12.dp))
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlinedButton(onClick = { showManualInput = false }, modifier = Modifier.weight(1f)) { Text("چرخ اسکرول") }
+                                        FilledTonalButton(
+                                            onClick = {
+                                                val h = manualHourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour
+                                                val m = manualClockMinText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute
+                                                selectedHour = h; selectedMinute = m; showManualInput = false
+                                                scope.launch { hourState.scrollToItem(h); minState.scrollToItem(m) }
+                                            },
+                                            modifier = Modifier.weight(1f)
+                                        ) { Text("اعمال", fontWeight = FontWeight.Bold) }
+                                    }
+                                }
+                            }
+                        } else if (isLate) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    LATE_PRESET_MINUTES.forEach { preset ->
+                                        FilterChip(
+                                            selected = selectedLateMin == preset,
+                                            onClick = {
+                                                selectedLateMin = preset
+                                                scope.launch { lateWheelState.animateScrollToItem(preset - 1) }
+                                            },
+                                            label = { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) },
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(4.dp))
+                                ExpressiveWheelColumn(
+                                    count = 120, startFrom = 1, listState = lateWheelState, itemH = itemH, wheelWidth = 156.dp,
+                                    accent = accent, fadeBg = wheelBg,
+                                    formatValue = { "${toPersianDigits(it.toString())} دقیقه" },
+                                    onValueChange = { selectedLateMin = it }
+                                )
+                            }
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(vertical = 10.dp, horizontal = 12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                                        Text("ساعت", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(90.dp))
+                                        Spacer(Modifier.width(28.dp))
+                                        Text("دقیقه", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(90.dp))
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().height(itemH * 3),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.Center
+                                    ) {
+                                        ExpressiveWheelColumn(24, 0, hourState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format(Locale.US, "%02d", it)) }) { selectedHour = it }
+                                        Box(modifier = Modifier.width(28.dp).height(itemH * 3), contentAlignment = Alignment.Center) {
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Box(Modifier.size(7.dp).background(accent, CircleShape))
+                                                Box(Modifier.size(7.dp).background(accent, CircleShape))
+                                            }
+                                        }
+                                        ExpressiveWheelColumn(60, 0, minState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format(Locale.US, "%02d", it)) }) { selectedMinute = it }
+                                    }
                                 }
                             }
                         }
@@ -506,7 +539,16 @@ fun TimeWheelDialog(
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(0.85f)) { Text("لغو") }
                     Button(
                         onClick = {
-                            val outVal = if (isLate) selectedLateMin.toString() else formattedClock
+                            val outVal = if (isLate) {
+                                val m = if (showManualInput) manualMinText.toIntOrNull()?.coerceIn(1, 120) ?: selectedLateMin else selectedLateMin
+                                m.toString()
+                            } else {
+                                if (showManualInput) {
+                                    val h = manualHourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour
+                                    val m = manualClockMinText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute
+                                    String.format(Locale.US, "%02d:%02d", h, m)
+                                } else formattedClock
+                            }
                             onConfirm(outVal, note)
                             onDismiss()
                         },
@@ -546,12 +588,7 @@ private fun ExpressiveWheelColumn(
     }
 
     Box(modifier = Modifier.width(wheelWidth).height(itemH * 3), contentAlignment = Alignment.Center) {
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = accent.copy(alpha = 0.16f),
-            border = BorderStroke(1.8.dp, accent),
-            modifier = Modifier.fillMaxWidth().height(itemH)
-        ) {}
+        Surface(shape = RoundedCornerShape(16.dp), color = accent.copy(alpha = 0.16f), border = BorderStroke(1.8.dp, accent), modifier = Modifier.fillMaxWidth().height(itemH)) {}
 
         LazyColumn(state = listState, flingBehavior = fling, modifier = Modifier.fillMaxWidth().height(itemH * 3)) {
             item { Spacer(Modifier.height(itemH)) }
@@ -560,20 +597,14 @@ private fun ExpressiveWheelColumn(
                 val sc by animateFloatAsState(if (isCenter) 1.08f else 0.80f, spring(Spring.DampingRatioMediumBouncy), label = "wSc")
                 val al by animateFloatAsState(if (isCenter) 1f else 0.34f, label = "wAl")
                 Box(modifier = Modifier.fillMaxWidth().height(itemH).graphicsLayer { scaleX = sc; scaleY = sc; alpha = al }, contentAlignment = Alignment.Center) {
-                    Text(
-                        text = formatValue(startFrom + idx),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = if (isCenter) FontWeight.ExtraBold else FontWeight.Medium,
-                        color = if (isCenter) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1
-                    )
+                    Text(formatValue(startFrom + idx), style = MaterialTheme.typography.titleLarge, fontWeight = if (isCenter) FontWeight.ExtraBold else FontWeight.Medium, color = if (isCenter) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
             item { Spacer(Modifier.height(itemH)) }
         }
 
-        Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(fadeBg, Color.Transparent))))
-        Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(36.dp).background(Brush.verticalGradient(listOf(Color.Transparent, fadeBg))))
+        Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(34.dp).background(Brush.verticalGradient(listOf(fadeBg, Color.Transparent))))
+        Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp).background(Brush.verticalGradient(listOf(Color.Transparent, fadeBg))))
     }
 }
 ''',
@@ -704,8 +735,7 @@ fun StudentAttendanceCard(
                         val dotBg by animateColorAsState(statusPrimaryColor(eff), spring(stiffness = Spring.StiffnessMedium), label = "db$i")
                         val dotFg by animateColorAsState(statusOnColor(eff), spring(stiffness = Spring.StiffnessMedium), label = "df$i")
                         Surface(
-                            shape = CircleShape,
-                            color = dotBg,
+                            shape = CircleShape, color = dotBg,
                             border = if (isAct) BorderStroke(1.8.dp, Color.White) else null,
                             shadowElevation = if (isAct) 2.dp else 0.dp,
                             modifier = Modifier.size(21.dp)
@@ -724,8 +754,7 @@ fun StudentAttendanceCard(
                 val bColor = if (isLateBanner) StatusColors.Late else StatusColors.LeftClass
                 Surface(
                     onClick = { onRequestTimedStatus(student.currentStatus) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = bColor.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(12.dp), color = bColor.copy(alpha = 0.14f),
                     border = BorderStroke(1.dp, bColor.copy(alpha = 0.5f)),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
                 ) {
@@ -1146,6 +1175,7 @@ fun ExportAndReportSheet(
     students: List<StudentAttendanceRow>,
     savedContacts: List<SavedContact>,
     backupStats: BackupStats?,
+    selectedCategoryName: String,
     wholeSchool: Boolean,
     recipientName: String,
     recipientPhone: String,
@@ -1164,7 +1194,7 @@ fun ExportAndReportSheet(
     onNotifyParentSms: (StudentAttendanceRow) -> Unit,
     onNotifyParentWhatsApp: (StudentAttendanceRow) -> Unit,
     onExportDailyExcel: () -> Unit,
-    onExportGradebookExcel: () -> Unit,
+    onExportGradebookExcel: (onlySelected: Boolean) -> Unit,
     onExportCsv: () -> Unit,
     onExportTemplateExcel: () -> Unit,
     onSaveBackupToDevice: () -> Unit,
@@ -1297,11 +1327,21 @@ fun ExportAndReportSheet(
             Text("خروجی اکسل و CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = onExportDailyExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل حضور") }
-                FilledTonalButton(onClick = onExportGradebookExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل نمرات") }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onExportCsv, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Description, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("فایل CSV") }
-                OutlinedButton(onClick = onExportTemplateExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("نمونه اکسل") }
+            }
+            // خروجی دوحالته اکسل دفتر نمره: فقط همین عنوان یا کل عناوین
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { onExportGradebookExcel(true) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+                    Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
+                    Text(if (selectedCategoryName.isNotBlank()) "اکسل $selectedCategoryName" else "اکسل همین عنوان", maxLines = 1)
+                }
+                OutlinedButton(onClick = { onExportGradebookExcel(false) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+                    Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
+                    Text("اکسل کل نمرات", maxLines = 1)
+                }
+            }
+            OutlinedButton(onClick = onExportTemplateExcel, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("دریافت فایل نمونه Excel (XLSX)")
             }
 
             HorizontalDivider()
@@ -1353,6 +1393,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Grade
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.Button
@@ -1397,12 +1438,15 @@ fun GradebookContent(
     onAddCategory: (String) -> Unit,
     onDeleteCategory: (Long) -> Unit,
     onSaveGrade: (Long, Long, String, String) -> Unit,
-    onExportGradebookExcel: () -> Unit,
+    onExportGradebookExcel: (onlySelectedCategory: Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showAddCatDialog by remember { mutableStateOf(false) }
     var editingRow by remember { mutableStateOf<StudentGradeRow?>(null) }
 
+    val selectedCatName = remember(categories, selectedCategoryId) {
+        categories.find { it.id == selectedCategoryId }?.name.orEmpty()
+    }
     val filtered = remember(studentGrades, searchQuery) {
         val q = FileShareHelper.normalizePersianSearch(searchQuery)
         if (q.isEmpty()) studentGrades
@@ -1429,9 +1473,23 @@ fun GradebookContent(
                             FilterChip(selected = cat.id == selectedCategoryId, onClick = { onSelectCategory(cat.id) }, label = { Text(cat.name, fontWeight = if (cat.id == selectedCategoryId) FontWeight.ExtraBold else FontWeight.Medium) })
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = onExportGradebookExcel, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("خروجی اکسل دفتر نمره")
+                    // دو دکمه مجزا برای خروجی اکسل: فقط همین تگ انتخاب‌شده | کل تگ‌ها
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FilledTonalButton(
+                            onClick = { onExportGradebookExcel(true) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
+                            Text(if (selectedCatName.isNotBlank()) "اکسل $selectedCatName" else "اکسل همین عنوان", maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = { onExportGradebookExcel(false) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
+                            Text("اکسل کل عناوین", maxLines = 1)
                         }
                         if (categories.size > 1 && selectedCategoryId > 0) {
                             IconButton(onClick = { onDeleteCategory(selectedCategoryId) }) { Icon(Icons.Rounded.Delete, "حذف عنوان", tint = MaterialTheme.colorScheme.error) }
@@ -1715,11 +1773,8 @@ private fun StudentMonthlyDetailsDialog(student: MonthlyStudentStat, monthLabel:
                                         val detail = buildString {
                                             append(ev.periodLabel)
                                             if (ev.eventTime.isNotBlank()) {
-                                                if (ev.status == AttendanceStatus.LATE && !ev.eventTime.contains(":")) {
-                                                    append(" • ${toPersianDigits(ev.eventTime)} دقیقه")
-                                                } else {
-                                                    append(" • ساعت ${toPersianDigits(ev.eventTime)}")
-                                                }
+                                                if (ev.status == AttendanceStatus.LATE && !ev.eventTime.contains(":")) append(" • ${toPersianDigits(ev.eventTime)} دقیقه")
+                                                else append(" • ساعت ${toPersianDigits(ev.eventTime)}")
                                             }
                                             if (ev.note.isNotBlank()) append(" • ${ev.note}")
                                         }
@@ -1903,6 +1958,10 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     var showDeleteClassDialog by remember { mutableStateOf(false) }
     var pendingBackupBytes by remember { mutableStateOf<ByteArray?>(null) }
 
+    val selectedCatName = remember(state.gradeCategories, state.selectedGradeCategoryId) {
+        state.gradeCategories.find { it.id == state.selectedGradeCategoryId }?.name.orEmpty()
+    }
+
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         val name = FileShareHelper.resolveFileName(context, uri)
@@ -2036,7 +2095,11 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                                     searchQuery = state.gradebookSearchQuery, onSearchChange = viewModel::updateGradebookSearch,
                                     onSelectCategory = viewModel::selectGradeCategory, onAddCategory = viewModel::addGradeCategory,
                                     onDeleteCategory = viewModel::deleteGradeCategory, onSaveGrade = viewModel::setStudentGrade,
-                                    onExportGradebookExcel = { viewModel.exportGradebookExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل دفتر نمره") } }
+                                    onExportGradebookExcel = { onlySelected ->
+                                        viewModel.exportGradebookExcel(onlySelected) { n, b ->
+                                            FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل دفتر نمره")
+                                        }
+                                    }
                                 )
                                 2 -> MonthlyReportContent(
                                     majors = state.majors, selectedMajor = state.selectedMajor,
@@ -2149,6 +2212,7 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
             students = state.students,
             savedContacts = state.savedContacts,
             backupStats = state.backupStats,
+            selectedCategoryName = selectedCatName,
             wholeSchool = state.reportWholeSchool,
             recipientName = state.recipientName,
             recipientPhone = state.principalPhone,
@@ -2173,7 +2237,11 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
             onNotifyParentSms = { st -> FileShareHelper.openSmsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
             onNotifyParentWhatsApp = { st -> FileShareHelper.openWhatsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
             onExportDailyExcel = { viewModel.exportDailyExcel(state.reportWholeSchool) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل حضور") } },
-            onExportGradebookExcel = { viewModel.exportGradebookExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل نمرات") } },
+            onExportGradebookExcel = { onlySelected ->
+                viewModel.exportGradebookExcel(onlySelected) { n, b ->
+                    FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل نمرات")
+                }
+            },
             onExportCsv = { viewModel.exportCurrentClassCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "فایل CSV") } },
             onExportTemplateExcel = { viewModel.exportTemplateExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "نمونه Excel") } },
             onSaveBackupToDevice = { viewModel.exportBackupJson { n, b -> pendingBackupBytes = b; saveBackupLauncher.launch(n) } },
@@ -2236,7 +2304,7 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8", newline="\n")
         print(f"Created: {rel}")
-    print(f"\nPart 3 (Android Screens v5.1) done: {len(FILES)} files.")
+    print(f"\nPart 3 (Android Screens v5.2) done: {len(FILES)} files.")
 
 
 if __name__ == "__main__":

@@ -269,9 +269,19 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         }
     }
 
-    fun exportGradebookExcel(onReady: (String, ByteArray) -> Unit) {
-        val cls = _uiState.value.selectedClass ?: return
-        viewModelScope.launch { onReady("grades_${cls.grade}_${cls.section}.xlsx", withContext(Dispatchers.IO) { engine.exportGradebookXlsx(cls.major, cls.grade, cls.section) }) }
+    /** خروجی اکسل دفتر نمره: فقط همین عنوان (onlySelectedCategory=true) یا کل عناوین (false) */
+    fun exportGradebookExcel(onlySelectedCategory: Boolean, onReady: (String, ByteArray) -> Unit) {
+        val st = _uiState.value
+        val cls = st.selectedClass ?: return
+        val catId = if (onlySelectedCategory) st.selectedGradeCategoryId else 0L
+        val catName = st.gradeCategories.find { it.id == st.selectedGradeCategoryId }?.name?.replace(" ", "_") ?: "selected"
+        val fileName = if (onlySelectedCategory) "grades_${catName}_${cls.grade}_${cls.section}.xlsx" else "grades_all_${cls.grade}_${cls.section}.xlsx"
+        viewModelScope.launch {
+            try {
+                val bytes = withContext(Dispatchers.IO) { engine.exportGradebookXlsx(cls.major, cls.grade, cls.section, catId) }
+                onReady(fileName, bytes)
+            } catch (e: Exception) { showMessage(e.message ?: "خطا در ساخت اکسل نمرات") }
+        }
     }
 
     fun saveContact(name: String, role: String, phone: String) {

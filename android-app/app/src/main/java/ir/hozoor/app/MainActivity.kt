@@ -2,8 +2,10 @@ package ir.hozoor.app
 
 import android.app.ActivityManager
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -17,10 +19,24 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ir.hozoor.app.ui.screens.AttendanceScreen
 import ir.hozoor.app.ui.state.AttendanceViewModel
 import ir.hozoor.app.ui.theme.HozoorExpressiveTheme
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+
+    /** قفل ریشه‌ای زبان فارسی و جهت RTL در سطح سیستم‌عامل اندروید تا هیچ دیالوگی روی گوشی ARM32 پرش LTR->RTL نداشته باشد */
+    override fun attachBaseContext(newBase: Context) {
+        val faLocale = Locale("fa", "IR")
+        Locale.setDefault(faLocale)
+        val config = Configuration(newBase.resources.configuration).apply {
+            setLocale(faLocale)
+            setLayoutDirection(faLocale)
+        }
+        super.attachBaseContext(newBase.createConfigurationContext(config))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
         enableEdgeToEdge()
         val app = application as HozoorApplication
         setContent {

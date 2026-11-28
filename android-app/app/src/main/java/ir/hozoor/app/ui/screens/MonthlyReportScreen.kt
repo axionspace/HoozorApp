@@ -218,11 +218,8 @@ private fun StudentMonthlyDetailsDialog(student: MonthlyStudentStat, monthLabel:
                                         val detail = buildString {
                                             append(ev.periodLabel)
                                             if (ev.eventTime.isNotBlank()) {
-                                                if (ev.status == AttendanceStatus.LATE && !ev.eventTime.contains(":")) {
-                                                    append(" • ${toPersianDigits(ev.eventTime)} دقیقه")
-                                                } else {
-                                                    append(" • ساعت ${toPersianDigits(ev.eventTime)}")
-                                                }
+                                                if (ev.status == AttendanceStatus.LATE && !ev.eventTime.contains(":")) append(" • ${toPersianDigits(ev.eventTime)} دقیقه")
+                                                else append(" • ساعت ${toPersianDigits(ev.eventTime)}")
                                             }
                                             if (ev.note.isNotBlank()) append(" • ${ev.note}")
                                         }

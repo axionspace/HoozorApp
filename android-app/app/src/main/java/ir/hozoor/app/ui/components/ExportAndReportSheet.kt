@@ -73,6 +73,7 @@ fun ExportAndReportSheet(
     students: List<StudentAttendanceRow>,
     savedContacts: List<SavedContact>,
     backupStats: BackupStats?,
+    selectedCategoryName: String,
     wholeSchool: Boolean,
     recipientName: String,
     recipientPhone: String,
@@ -91,7 +92,7 @@ fun ExportAndReportSheet(
     onNotifyParentSms: (StudentAttendanceRow) -> Unit,
     onNotifyParentWhatsApp: (StudentAttendanceRow) -> Unit,
     onExportDailyExcel: () -> Unit,
-    onExportGradebookExcel: () -> Unit,
+    onExportGradebookExcel: (onlySelected: Boolean) -> Unit,
     onExportCsv: () -> Unit,
     onExportTemplateExcel: () -> Unit,
     onSaveBackupToDevice: () -> Unit,
@@ -224,11 +225,21 @@ fun ExportAndReportSheet(
             Text("خروجی اکسل و CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = onExportDailyExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل حضور") }
-                FilledTonalButton(onClick = onExportGradebookExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل نمرات") }
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onExportCsv, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Description, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("فایل CSV") }
-                OutlinedButton(onClick = onExportTemplateExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("نمونه اکسل") }
+            }
+            // خروجی دوحالته اکسل دفتر نمره: فقط همین عنوان یا کل عناوین
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { onExportGradebookExcel(true) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+                    Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
+                    Text(if (selectedCategoryName.isNotBlank()) "اکسل $selectedCategoryName" else "اکسل همین عنوان", maxLines = 1)
+                }
+                OutlinedButton(onClick = { onExportGradebookExcel(false) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
+                    Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
+                    Text("اکسل کل نمرات", maxLines = 1)
+                }
+            }
+            OutlinedButton(onClick = onExportTemplateExcel, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("دریافت فایل نمونه Excel (XLSX)")
             }
 
             HorizontalDivider()
