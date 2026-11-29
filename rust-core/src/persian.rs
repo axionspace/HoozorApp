@@ -14,6 +14,15 @@ pub fn normalize_persian(input: &str) -> String {
     out.to_lowercase()
 }
 
+/// استانداردسازی ساعت HH:MM (پشتیبانی کامل از ارقام فارسی مثل ۰۷:۳۰ و تک‌رقمی مثل 8:5)
+pub fn normalize_hhmm(raw: &str) -> Option<String> {
+    let clean = normalize_persian(raw);
+    let mut parts = clean.split(':');
+    let h = parts.next()?.trim().parse::<u32>().ok()?;
+    let m = parts.next()?.trim().parse::<u32>().ok()?;
+    if h <= 23 && m <= 59 { Some(format!("{h:02}:{m:02}")) } else { None }
+}
+
 pub fn to_persian_digits(input: &str) -> String {
     input.chars().map(|c| match c {
         '0' => '۰', '1' => '۱', '2' => '۲', '3' => '۳', '4' => '۴',
@@ -53,7 +62,6 @@ pub fn grade_rank(g: &str) -> i32 {
 
 pub fn is_middle_grade(g: &str) -> bool { matches!(normalize_persian(g).as_str(), "هفتم" | "هشتم" | "نهم") }
 
-/// اندیس روز هفته ایرانی از تاریخ میلادی ISO: 0=شنبه .. 5=پنج‌شنبه، 6=جمعه
 pub fn iso_to_persian_weekday(iso: &str) -> Option<i32> {
     let p: Vec<&str> = iso.split('-').collect();
     if p.len() != 3 { return None; }

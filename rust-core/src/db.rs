@@ -6,9 +6,9 @@ use crate::models::{
 };
 use crate::persian::{
     format_iso_to_jalali, format_iso_to_jalali_short, format_jalali_month_label, grade_rank,
-    is_middle_grade, iso_to_persian_weekday, jalali_month_range_iso, normalize_mobile,
-    normalize_national_id, normalize_persian, persian_sort_key, persian_weekday_name,
-    to_persian_digits,
+    is_middle_grade, iso_to_persian_weekday, jalali_month_range_iso, normalize_hhmm,
+    normalize_mobile, normalize_national_id, normalize_persian, persian_sort_key,
+    persian_weekday_name, to_persian_digits,
 };
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -178,7 +178,6 @@ pub fn get_class_attendance(conn: &Connection, major: &str, grade: &str, section
         }
     }
 
-    // یادداشت جلسه فعلی و یادآور آخرین جلسه قبلی همین کلاس
     let (session_topic, session_homework) = conn.query_row(
         "SELECT topic, homework FROM session_notes WHERE major=?1 AND grade=?2 AND section=?3 AND date_iso=?4 AND period=?5",
         params![major, grade, section, date_iso, pn],
@@ -188,7 +187,6 @@ pub fn get_class_attendance(conn: &Connection, major: &str, grade: &str, section
     let last_session_hint = conn.query_row(
         "SELECT date_iso, period, topic, homework FROM session_notes
          WHERE major=?1 AND grade=?2 AND section=?3 AND (topic!='' OR homework!='')
-           AND NOT (date_iso=?4 AND period=?5)
            AND (date_iso < ?4 OR (date_iso = ?4 AND period < ?5))
          ORDER BY date_iso DESC, period DESC LIMIT 1",
         params![major, grade, section, date_iso, pn],
@@ -226,7 +224,6 @@ pub fn save_session_note(conn: &Connection, major: &str, grade: &str, section: i
     Ok(())
 }
 
-// ===== برنامه هفتگی هوشمند (اختیاری) =====
 pub fn get_bell_times(conn: &Connection) -> Result<Vec<BellTimeRange>, CoreError> {
     let mut st = conn.prepare_cached("SELECT period, start_time, end_time FROM bell_times ORDER BY period ASC").map_err(|e| CoreError::Database(e.to_string()))?;
     let rows = st.query_map([], |r| Ok(BellTimeRange { period: Period::from_i32(r.get(0)?), start_time: r.get(1)?, end_time: r.get(2)? }))
@@ -235,8 +232,10 @@ pub fn get_bell_times(conn: &Connection) -> Result<Vec<BellTimeRange>, CoreError
 }
 
 pub fn set_bell_time(conn: &Connection, period: Period, start_time: &str, end_time: &str) -> Result<(), CoreError> {
+    let s = normalize_hhmm(start_time).ok_or_else(|| CoreError::InvalidInput("فرمت ساعت شروع باید مانند 07:30 باشد".into()))?;
+    let e = normalize_hhmm(end_time).ok_or_else(|| CoreError::InvalidInput("فرمت ساعت پایان باید مانند 09:00 باشد".into()))?;
     conn.execute("INSERT INTO bell_times (period, start_time, end_time) VALUES (?1,?2,?3) ON CONFLICT(period) DO UPDATE SET start_time=excluded.start_time, end_time=excluded.end_time",
-        params![period.to_i32(), start_time.trim(), end_time.trim()]).map_err(|e| CoreError::Database(e.to_string()))?;
+        params![period.to_i32(), s, e]).map_err(|e| CoreError::Database(e.to_string()))?;
     Ok(())
 }
 
@@ -267,9 +266,13 @@ pub fn resolve_current_schedule(conn: &Connection, date_iso: &str, current_hhmm:
     let Some(wd) = iso_to_persian_weekday(date_iso) else { return Ok(empty); };
     if wd > 5 { return Ok(empty); }
 
-    let norm_t = normalize_persian(current_hhmm);
+    let Some(norm_t) = normalize_hhmm(current_hhmm) else { return Ok(empty); };
     let bells = get_bell_times(conn)?;
-    let matched_period = bells.iter().find(|b| norm_t.as_str() >= b.start_time.as_str() && norm_t.as_str() < b.end_time.as_str()).map(|b| b.period);
+    let matched_period = bells.iter().find(|b| {
+        let bs = normalize_hhmm(&b.start_time).unwrap_or_else(|| b.start_time.clone());
+        let be = normalize_hhmm(&b.end_time).unwrap_or_else(|| b.end_time.clone());
+        norm_t.as_str() >= bs.as_str() && norm_t.as_str() < be.as_str()
+    }).map(|b| b.period);
     let Some(period) = matched_period else { return Ok(empty); };
 
     let slot_res = conn.query_row(
@@ -279,7 +282,6 @@ pub fn resolve_current_schedule(conn: &Connection, date_iso: &str, current_hhmm:
     );
     let Ok((major, grade, section, lesson_name)) = slot_res else { return Ok(empty); };
 
-    // بررسی وجود واقعی کلاس در لیست دانش‌آموزان
     let exists: i32 = conn.query_row("SELECT COUNT(*) FROM students WHERE major=?1 AND grade=?2 AND section=?3", params![&major, &grade, section], |r| r.get(0)).unwrap_or(0);
     if exists == 0 { return Ok(empty); }
 
@@ -644,7 +646,11 @@ pub fn restore_backup_json(conn: &mut Connection, json_text: &str) -> Result<Imp
     for c in &p.contacts { let _ = tx.execute("INSERT OR IGNORE INTO saved_contacts (name,role,phone) VALUES (?1,?2,?3)", params![c.name, c.role, c.phone]); }
     for n in &p.session_notes { let _ = tx.execute("INSERT OR REPLACE INTO session_notes (major,grade,section,date_iso,period,topic,homework,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)", params![n.major, n.grade, n.section, n.date_iso, n.period, n.topic, n.homework, now]); }
     for sc in &p.weekly_schedule { let _ = tx.execute("INSERT OR REPLACE INTO weekly_schedule (weekday,period,major,grade,section,lesson_name) VALUES (?1,?2,?3,?4,?5,?6)", params![sc.weekday, sc.period, sc.major, sc.grade, sc.section, sc.lesson_name]); }
-    for bt in &p.bell_times { let _ = tx.execute("INSERT OR REPLACE INTO bell_times (period,start_time,end_time) VALUES (?1,?2,?3)", params![bt.period, bt.start_time, bt.end_time]); }
+    for bt in &p.bell_times {
+        let s = normalize_hhmm(&bt.start_time).unwrap_or_else(|| bt.start_time.clone());
+        let e = normalize_hhmm(&bt.end_time).unwrap_or_else(|| bt.end_time.clone());
+        let _ = tx.execute("INSERT OR REPLACE INTO bell_times (period,start_time,end_time) VALUES (?1,?2,?3)", params![bt.period, s, e]);
+    }
     for (k, v) in &p.settings { let _ = tx.execute("INSERT INTO app_settings (key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params![k, v]); }
     let classes: i32 = tx.query_row("SELECT COUNT(*) FROM (SELECT DISTINCT major,grade,section FROM students)", [], |r| r.get(0)).unwrap_or(0);
     tx.commit().map_err(|e| CoreError::Database(e.to_string()))?;

@@ -79,8 +79,7 @@ pub struct ClassAttendanceSnapshot {
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ScheduleSlot {
-    pub weekday: i32, // 0=شنبه .. 5=پنج‌شنبه
-    pub period: Period,
+    pub weekday: i32, pub period: Period,
     pub major: String, pub grade: String, pub section: i32, pub lesson_name: String,
 }
 

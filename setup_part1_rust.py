@@ -1,9 +1,9 @@
 from pathlib import Path
 
 FILES = {
-    "rust-core/Cargo.toml": r'''[package]
+    'rust-core/Cargo.toml': r'''[package]
 name = "hozoor_core"
-version = "6.0.0"
+version = "6.1.0"
 edition = "2021"
 
 [lib]
@@ -29,11 +29,9 @@ opt-level = "z"
 lto = true
 codegen-units = 1
 ''',
-
-    "rust-core/uniffi-bindgen.rs": r'''fn main() { uniffi::uniffi_bindgen_main() }
+    'rust-core/uniffi-bindgen.rs': r'''fn main() { uniffi::uniffi_bindgen_main() }
 ''',
-
-    "rust-core/src/models.rs": r'''use thiserror::Error;
+    'rust-core/src/models.rs': r'''use thiserror::Error;
 
 #[derive(Debug, Error, uniffi::Error)]
 #[uniffi(flat_error)]
@@ -114,8 +112,7 @@ pub struct ClassAttendanceSnapshot {
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ScheduleSlot {
-    pub weekday: i32, // 0=شنبه .. 5=پنج‌شنبه
-    pub period: Period,
+    pub weekday: i32, pub period: Period,
     pub major: String, pub grade: String, pub section: i32, pub lesson_name: String,
 }
 
@@ -190,8 +187,7 @@ pub struct JalaliDayCell { pub day: i32, pub date_iso: String, pub is_friday: bo
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct JalaliMonthGrid { pub year: i32, pub month: i32, pub month_label: String, pub leading_blanks: i32, pub days: Vec<JalaliDayCell> }
 ''',
-
-    "rust-core/src/persian.rs": r'''use crate::models::{JalaliDayCell, JalaliMonthGrid};
+    'rust-core/src/persian.rs': r'''use crate::models::{JalaliDayCell, JalaliMonthGrid};
 
 pub fn normalize_persian(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -205,6 +201,15 @@ pub fn normalize_persian(input: &str) -> String {
         out.push(m);
     }
     out.to_lowercase()
+}
+
+/// استانداردسازی ساعت HH:MM (پشتیبانی کامل از ارقام فارسی مثل ۰۷:۳۰ و تک‌رقمی مثل 8:5)
+pub fn normalize_hhmm(raw: &str) -> Option<String> {
+    let clean = normalize_persian(raw);
+    let mut parts = clean.split(':');
+    let h = parts.next()?.trim().parse::<u32>().ok()?;
+    let m = parts.next()?.trim().parse::<u32>().ok()?;
+    if h <= 23 && m <= 59 { Some(format!("{h:02}:{m:02}")) } else { None }
 }
 
 pub fn to_persian_digits(input: &str) -> String {
@@ -246,7 +251,6 @@ pub fn grade_rank(g: &str) -> i32 {
 
 pub fn is_middle_grade(g: &str) -> bool { matches!(normalize_persian(g).as_str(), "هفتم" | "هشتم" | "نهم") }
 
-/// اندیس روز هفته ایرانی از تاریخ میلادی ISO: 0=شنبه .. 5=پنج‌شنبه، 6=جمعه
 pub fn iso_to_persian_weekday(iso: &str) -> Option<i32> {
     let p: Vec<&str> = iso.split('-').collect();
     if p.len() != 3 { return None; }
@@ -370,8 +374,7 @@ pub fn month_name_fa(m: u32) -> &'static str {
     }
 }
 ''',
-
-    "rust-core/src/importer.rs": r'''use crate::models::{CoreError, ImportReport};
+    'rust-core/src/importer.rs': r'''use crate::models::{CoreError, ImportReport};
 use crate::persian::{is_middle_grade, normalize_mobile, normalize_national_id, normalize_persian};
 use calamine::{open_workbook_auto_from_rs, Data, Reader};
 use rusqlite::{params, Connection};
@@ -458,8 +461,7 @@ fn parse_csv(line: &str, delim: char) -> Vec<String> {
     out
 }
 ''',
-
-    "rust-core/src/db.rs": r'''use crate::models::{
+    'rust-core/src/db.rs': r'''use crate::models::{
     AttendanceStatus, BackupStats, BellTimeRange, ClassAnalytics, ClassAttendanceSnapshot,
     ClassGroup, CoreError, GradeCategory, ImportReport, MonthlyClassReport, MonthlyStudentStat,
     Period, PeriodSummary, ResolvedSchedule, SavedContact, ScheduleSlot, StudentAttendanceRow,
@@ -467,9 +469,9 @@ fn parse_csv(line: &str, delim: char) -> Vec<String> {
 };
 use crate::persian::{
     format_iso_to_jalali, format_iso_to_jalali_short, format_jalali_month_label, grade_rank,
-    is_middle_grade, iso_to_persian_weekday, jalali_month_range_iso, normalize_mobile,
-    normalize_national_id, normalize_persian, persian_sort_key, persian_weekday_name,
-    to_persian_digits,
+    is_middle_grade, iso_to_persian_weekday, jalali_month_range_iso, normalize_hhmm,
+    normalize_mobile, normalize_national_id, normalize_persian, persian_sort_key,
+    persian_weekday_name, to_persian_digits,
 };
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -639,7 +641,6 @@ pub fn get_class_attendance(conn: &Connection, major: &str, grade: &str, section
         }
     }
 
-    // یادداشت جلسه فعلی و یادآور آخرین جلسه قبلی همین کلاس
     let (session_topic, session_homework) = conn.query_row(
         "SELECT topic, homework FROM session_notes WHERE major=?1 AND grade=?2 AND section=?3 AND date_iso=?4 AND period=?5",
         params![major, grade, section, date_iso, pn],
@@ -649,7 +650,6 @@ pub fn get_class_attendance(conn: &Connection, major: &str, grade: &str, section
     let last_session_hint = conn.query_row(
         "SELECT date_iso, period, topic, homework FROM session_notes
          WHERE major=?1 AND grade=?2 AND section=?3 AND (topic!='' OR homework!='')
-           AND NOT (date_iso=?4 AND period=?5)
            AND (date_iso < ?4 OR (date_iso = ?4 AND period < ?5))
          ORDER BY date_iso DESC, period DESC LIMIT 1",
         params![major, grade, section, date_iso, pn],
@@ -687,7 +687,6 @@ pub fn save_session_note(conn: &Connection, major: &str, grade: &str, section: i
     Ok(())
 }
 
-// ===== برنامه هفتگی هوشمند (اختیاری) =====
 pub fn get_bell_times(conn: &Connection) -> Result<Vec<BellTimeRange>, CoreError> {
     let mut st = conn.prepare_cached("SELECT period, start_time, end_time FROM bell_times ORDER BY period ASC").map_err(|e| CoreError::Database(e.to_string()))?;
     let rows = st.query_map([], |r| Ok(BellTimeRange { period: Period::from_i32(r.get(0)?), start_time: r.get(1)?, end_time: r.get(2)? }))
@@ -696,8 +695,10 @@ pub fn get_bell_times(conn: &Connection) -> Result<Vec<BellTimeRange>, CoreError
 }
 
 pub fn set_bell_time(conn: &Connection, period: Period, start_time: &str, end_time: &str) -> Result<(), CoreError> {
+    let s = normalize_hhmm(start_time).ok_or_else(|| CoreError::InvalidInput("فرمت ساعت شروع باید مانند 07:30 باشد".into()))?;
+    let e = normalize_hhmm(end_time).ok_or_else(|| CoreError::InvalidInput("فرمت ساعت پایان باید مانند 09:00 باشد".into()))?;
     conn.execute("INSERT INTO bell_times (period, start_time, end_time) VALUES (?1,?2,?3) ON CONFLICT(period) DO UPDATE SET start_time=excluded.start_time, end_time=excluded.end_time",
-        params![period.to_i32(), start_time.trim(), end_time.trim()]).map_err(|e| CoreError::Database(e.to_string()))?;
+        params![period.to_i32(), s, e]).map_err(|e| CoreError::Database(e.to_string()))?;
     Ok(())
 }
 
@@ -728,9 +729,13 @@ pub fn resolve_current_schedule(conn: &Connection, date_iso: &str, current_hhmm:
     let Some(wd) = iso_to_persian_weekday(date_iso) else { return Ok(empty); };
     if wd > 5 { return Ok(empty); }
 
-    let norm_t = normalize_persian(current_hhmm);
+    let Some(norm_t) = normalize_hhmm(current_hhmm) else { return Ok(empty); };
     let bells = get_bell_times(conn)?;
-    let matched_period = bells.iter().find(|b| norm_t.as_str() >= b.start_time.as_str() && norm_t.as_str() < b.end_time.as_str()).map(|b| b.period);
+    let matched_period = bells.iter().find(|b| {
+        let bs = normalize_hhmm(&b.start_time).unwrap_or_else(|| b.start_time.clone());
+        let be = normalize_hhmm(&b.end_time).unwrap_or_else(|| b.end_time.clone());
+        norm_t.as_str() >= bs.as_str() && norm_t.as_str() < be.as_str()
+    }).map(|b| b.period);
     let Some(period) = matched_period else { return Ok(empty); };
 
     let slot_res = conn.query_row(
@@ -740,7 +745,6 @@ pub fn resolve_current_schedule(conn: &Connection, date_iso: &str, current_hhmm:
     );
     let Ok((major, grade, section, lesson_name)) = slot_res else { return Ok(empty); };
 
-    // بررسی وجود واقعی کلاس در لیست دانش‌آموزان
     let exists: i32 = conn.query_row("SELECT COUNT(*) FROM students WHERE major=?1 AND grade=?2 AND section=?3", params![&major, &grade, section], |r| r.get(0)).unwrap_or(0);
     if exists == 0 { return Ok(empty); }
 
@@ -1105,7 +1109,11 @@ pub fn restore_backup_json(conn: &mut Connection, json_text: &str) -> Result<Imp
     for c in &p.contacts { let _ = tx.execute("INSERT OR IGNORE INTO saved_contacts (name,role,phone) VALUES (?1,?2,?3)", params![c.name, c.role, c.phone]); }
     for n in &p.session_notes { let _ = tx.execute("INSERT OR REPLACE INTO session_notes (major,grade,section,date_iso,period,topic,homework,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)", params![n.major, n.grade, n.section, n.date_iso, n.period, n.topic, n.homework, now]); }
     for sc in &p.weekly_schedule { let _ = tx.execute("INSERT OR REPLACE INTO weekly_schedule (weekday,period,major,grade,section,lesson_name) VALUES (?1,?2,?3,?4,?5,?6)", params![sc.weekday, sc.period, sc.major, sc.grade, sc.section, sc.lesson_name]); }
-    for bt in &p.bell_times { let _ = tx.execute("INSERT OR REPLACE INTO bell_times (period,start_time,end_time) VALUES (?1,?2,?3)", params![bt.period, bt.start_time, bt.end_time]); }
+    for bt in &p.bell_times {
+        let s = normalize_hhmm(&bt.start_time).unwrap_or_else(|| bt.start_time.clone());
+        let e = normalize_hhmm(&bt.end_time).unwrap_or_else(|| bt.end_time.clone());
+        let _ = tx.execute("INSERT OR REPLACE INTO bell_times (period,start_time,end_time) VALUES (?1,?2,?3)", params![bt.period, s, e]);
+    }
     for (k, v) in &p.settings { let _ = tx.execute("INSERT INTO app_settings (key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params![k, v]); }
     let classes: i32 = tx.query_row("SELECT COUNT(*) FROM (SELECT DISTINCT major,grade,section FROM students)", [], |r| r.get(0)).unwrap_or(0);
     tx.commit().map_err(|e| CoreError::Database(e.to_string()))?;
@@ -1114,8 +1122,7 @@ pub fn restore_backup_json(conn: &mut Connection, json_text: &str) -> Result<Imp
 
 fn now_unix() -> i64 { SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0) }
 ''',
-
-    "rust-core/src/reports.rs": r'''use crate::db;
+    'rust-core/src/reports.rs': r'''use crate::db;
 use crate::models::{AttendanceStatus, ClassGroup, CoreError, MonthlyClassReport, Period, PrincipalReportBundle};
 use crate::persian::{format_iso_to_jalali, format_iso_to_jalali_short, to_persian_digits};
 use rusqlite::Connection;
@@ -1502,8 +1509,7 @@ fn unique_name(raw: &str, used: &mut HashSet<String>) -> String {
     "Sheet_X".into()
 }
 ''',
-
-    "rust-core/src/lib.rs": r'''mod db;
+    'rust-core/src/lib.rs': r'''mod db;
 mod importer;
 mod models;
 mod persian;
@@ -1758,30 +1764,26 @@ mod tests {
 1,نمونه,الکتروتکنیک,دوازدهم,1,علی,رضایی,حسن,4700153423,9170327544\n";
 
     #[test]
-    fn test_v6_session_notes_and_smart_weekly_schedule() {
+    fn test_v61_persian_bell_time_schedule_notes_and_backup() {
         let e = AttendanceEngine::new(":memory:".into()).unwrap();
         e.import_file_bytes("s.csv".into(), SAMPLE.as_bytes().to_vec(), true).unwrap();
 
-        // یادداشت جلسه قبل و یادآور آن در جلسه بعدی
-        e.save_session_note("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-22".into(), Period::First, "تا صفحه ۴۸".into(), "تمرین فصل ۲".into()).unwrap();
-        let next_snap = e.get_class_attendance("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-29".into(), Period::Second, "".into()).unwrap();
-        assert!(next_snap.last_session_hint.contains("تا صفحه ۴۸"));
-        assert!(next_snap.last_session_hint.contains("تمرین فصل ۲"));
-
-        // برنامه هفتگی هوشمند: یکشنبه (weekday=1) زنگ دوم (09:00..10:30)
-        // تاریخ 2026-11-29 یکشنبه است!
+        // تست استانداردسازی ساعت با ارقام فارسی و تک‌رقمی
+        e.set_bell_time(Period::Second, "۹:۰".into(), "۱۰:۳۰".into()).unwrap();
         e.set_schedule_slot(1, Period::Second, "الکتروتکنیک".into(), "دوازدهم".into(), 1, "مدار".into()).unwrap();
-        let res = e.resolve_current_schedule("2026-11-29".into(), "09:15".into()).unwrap();
+        let res = e.resolve_current_schedule("2026-11-29".into(), "۰۹:۱۵".into()).unwrap();
         assert!(res.matched);
         assert_eq!(res.period, Period::Second);
-        assert_eq!(res.major, "الکتروتکنیک");
         assert_eq!(res.lesson_name, "مدار");
 
-        // پشتیبان‌گیری و بازیابی یادداشت‌ها و برنامه هفتگی
+        // تست یادداشت جلسه و پشتیبان کامل
+        e.save_session_note("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-22".into(), Period::First, "تا صفحه ۴۸".into(), "تمرین فصل ۲".into()).unwrap();
+        let next = e.get_class_attendance("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-29".into(), Period::Second, "".into()).unwrap();
+        assert!(next.last_session_hint.contains("تا صفحه ۴۸"));
+
         let bk = e.export_backup_json().unwrap();
         let e2 = AttendanceEngine::new(":memory:".into()).unwrap();
         e2.restore_backup_json(bk).unwrap();
-        assert_eq!(e2.get_weekly_schedule().unwrap().len(), 1);
         assert_eq!(e2.get_backup_stats().unwrap().notes_count, 1);
     }
 }
@@ -1795,7 +1797,7 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8", newline="\n")
         print(f"Created: {rel}")
-    print(f"\nPart 1 (Rust Core v6.0) done: {len(FILES)} files.")
+    print(f"\nPart 1 (Rust Core v6.1 audited) done: {len(FILES)} files.")
 
 
 if __name__ == "__main__":

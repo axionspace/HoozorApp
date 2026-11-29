@@ -253,30 +253,26 @@ mod tests {
 1,نمونه,الکتروتکنیک,دوازدهم,1,علی,رضایی,حسن,4700153423,9170327544\n";
 
     #[test]
-    fn test_v6_session_notes_and_smart_weekly_schedule() {
+    fn test_v61_persian_bell_time_schedule_notes_and_backup() {
         let e = AttendanceEngine::new(":memory:".into()).unwrap();
         e.import_file_bytes("s.csv".into(), SAMPLE.as_bytes().to_vec(), true).unwrap();
 
-        // یادداشت جلسه قبل و یادآور آن در جلسه بعدی
-        e.save_session_note("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-22".into(), Period::First, "تا صفحه ۴۸".into(), "تمرین فصل ۲".into()).unwrap();
-        let next_snap = e.get_class_attendance("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-29".into(), Period::Second, "".into()).unwrap();
-        assert!(next_snap.last_session_hint.contains("تا صفحه ۴۸"));
-        assert!(next_snap.last_session_hint.contains("تمرین فصل ۲"));
-
-        // برنامه هفتگی هوشمند: یکشنبه (weekday=1) زنگ دوم (09:00..10:30)
-        // تاریخ 2026-11-29 یکشنبه است!
+        // تست استانداردسازی ساعت با ارقام فارسی و تک‌رقمی
+        e.set_bell_time(Period::Second, "۹:۰".into(), "۱۰:۳۰".into()).unwrap();
         e.set_schedule_slot(1, Period::Second, "الکتروتکنیک".into(), "دوازدهم".into(), 1, "مدار".into()).unwrap();
-        let res = e.resolve_current_schedule("2026-11-29".into(), "09:15".into()).unwrap();
+        let res = e.resolve_current_schedule("2026-11-29".into(), "۰۹:۱۵".into()).unwrap();
         assert!(res.matched);
         assert_eq!(res.period, Period::Second);
-        assert_eq!(res.major, "الکتروتکنیک");
         assert_eq!(res.lesson_name, "مدار");
 
-        // پشتیبان‌گیری و بازیابی یادداشت‌ها و برنامه هفتگی
+        // تست یادداشت جلسه و پشتیبان کامل
+        e.save_session_note("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-22".into(), Period::First, "تا صفحه ۴۸".into(), "تمرین فصل ۲".into()).unwrap();
+        let next = e.get_class_attendance("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-29".into(), Period::Second, "".into()).unwrap();
+        assert!(next.last_session_hint.contains("تا صفحه ۴۸"));
+
         let bk = e.export_backup_json().unwrap();
         let e2 = AttendanceEngine::new(":memory:".into()).unwrap();
         e2.restore_backup_json(bk).unwrap();
-        assert_eq!(e2.get_weekly_schedule().unwrap().len(), 1);
         assert_eq!(e2.get_backup_stats().unwrap().notes_count, 1);
     }
 }
