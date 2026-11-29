@@ -1,0 +1,5 @@
+# Generator scripts embed the real Rust/Kotlin sources as string literals.
+# Exclude them from GitHub's language statistics so the repo reflects the app.
+setup_part1_rust.py linguist-generated=true
+setup_part2_android_base.py linguist-generated=true
+setup_part3_screens.py linguist-generated=true
