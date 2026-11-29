@@ -2289,11 +2289,9 @@ def main():
     for rel, content in FILES.items():
         p = Path(rel)
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(content, encoding="utf-8", newline="
-")
+        p.write_text(content, encoding="utf-8", newline="\n")
         print(f"Created: {rel}")
-    print(f"
-Part 3 (Android Screens v6.1) done: {len(FILES)} files.")
+    print(f"\nPart 3 (Android Screens v6.1) done: {len(FILES)} files.")
 
 
 if __name__ == "__main__":
