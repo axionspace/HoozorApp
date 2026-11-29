@@ -68,47 +68,23 @@ import uniffi.hozoor_core.StudentAttendanceRow
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportAndReportSheet(
-    report: PrincipalReportBundle?,
-    summary: PeriodSummary,
-    students: List<StudentAttendanceRow>,
-    savedContacts: List<SavedContact>,
-    backupStats: BackupStats?,
-    selectedCategoryName: String,
-    wholeSchool: Boolean,
-    recipientName: String,
-    recipientPhone: String,
-    feedbackMessage: String?,
-    onToggleWholeSchool: (Boolean) -> Unit,
-    onRecipientPhoneChange: (String) -> Unit,
-    onPickPhoneContact: () -> Unit,
-    onSelectSavedContact: (SavedContact) -> Unit,
-    onSaveCurrentContact: (String, String) -> Unit,
-    onDeleteSavedContact: (Long) -> Unit,
+    report: PrincipalReportBundle?, summary: PeriodSummary, students: List<StudentAttendanceRow>,
+    savedContacts: List<SavedContact>, backupStats: BackupStats?, selectedCategoryName: String,
+    wholeSchool: Boolean, recipientName: String, recipientPhone: String, feedbackMessage: String?,
+    onToggleWholeSchool: (Boolean) -> Unit, onRecipientPhoneChange: (String) -> Unit, onPickPhoneContact: () -> Unit,
+    onSelectSavedContact: (SavedContact) -> Unit, onSaveCurrentContact: (String, String) -> Unit, onDeleteSavedContact: (Long) -> Unit,
     onLoadPeriodGroupMessage: (AttendanceStatus, (String) -> Unit) -> Unit,
-    onSendSms: (String, String) -> Unit,
-    onSendWhatsApp: (String, String) -> Unit,
-    onShareText: (String) -> Unit,
-    onCopyText: (String) -> Unit,
-    onNotifyParentSms: (StudentAttendanceRow) -> Unit,
-    onNotifyParentWhatsApp: (StudentAttendanceRow) -> Unit,
-    onExportDailyExcel: () -> Unit,
-    onExportGradebookExcel: (onlySelected: Boolean) -> Unit,
-    onExportCsv: () -> Unit,
-    onExportTemplateExcel: () -> Unit,
-    onSaveBackupToDevice: () -> Unit,
-    onShareBackupJson: () -> Unit,
-    onRestoreBackupJson: () -> Unit,
-    onDismiss: () -> Unit
+    onSendSms: (String, String) -> Unit, onSendWhatsApp: (String, String) -> Unit, onShareText: (String) -> Unit, onCopyText: (String) -> Unit,
+    onNotifyParentSms: (StudentAttendanceRow) -> Unit, onNotifyParentWhatsApp: (StudentAttendanceRow) -> Unit,
+    onExportDailyExcel: () -> Unit, onExportGradebookExcel: (Boolean) -> Unit, onExportCsv: () -> Unit, onExportTemplateExcel: () -> Unit,
+    onSaveBackupToDevice: () -> Unit, onShareBackupJson: () -> Unit, onRestoreBackupJson: () -> Unit, onDismiss: () -> Unit
 ) {
     var msgMode by remember { mutableIntStateOf(0) }
     var editableText by remember { mutableStateOf("") }
     var contactLabel by remember(recipientName) { mutableStateOf(recipientName.ifBlank { "مدیر" }) }
 
     LaunchedEffect(report, msgMode) {
-        when (msgMode) {
-            0 -> editableText = report?.fullText.orEmpty()
-            1 -> editableText = report?.smsText.orEmpty()
-        }
+        when (msgMode) { 0 -> editableText = report?.fullText.orEmpty(); 1 -> editableText = report?.smsText.orEmpty() }
     }
 
     val flaggedStudents = remember(students) {
@@ -116,10 +92,7 @@ fun ExportAndReportSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(bottom = 28.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("مرکز ارسال، مخاطبین و خروجی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
 
             AnimatedVisibility(visible = !feedbackMessage.isNullOrBlank()) {
@@ -133,35 +106,20 @@ fun ExportAndReportSheet(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("گیرنده پیام", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                         FilledTonalButton(onClick = onPickPhoneContact, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                            Icon(Icons.Rounded.Contacts, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(5.dp))
-                            Text("از مخاطبین گوشی", style = MaterialTheme.typography.labelMedium)
+                            Icon(Icons.Rounded.Contacts, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("از مخاطبین گوشی", style = MaterialTheme.typography.labelMedium)
                         }
                     }
-
                     if (savedContacts.isNotEmpty()) {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(savedContacts, key = { it.id }) { c ->
-                                InputChip(
-                                    selected = c.phone == recipientPhone,
-                                    onClick = { onSelectSavedContact(c) },
-                                    label = { Text("${c.name} (${toPersianDigits(c.phone.takeLast(4))})") },
-                                    trailingIcon = {
-                                        IconButton(onClick = { onDeleteSavedContact(c.id) }, modifier = Modifier.size(18.dp)) {
-                                            Icon(Icons.Rounded.Close, "حذف", modifier = Modifier.size(14.dp))
-                                        }
-                                    }
-                                )
+                                InputChip(selected = c.phone == recipientPhone, onClick = { onSelectSavedContact(c) }, label = { Text("${c.name} (${toPersianDigits(c.phone.takeLast(4))})") }, trailingIcon = { IconButton(onClick = { onDeleteSavedContact(c.id) }, modifier = Modifier.size(18.dp)) { Icon(Icons.Rounded.Close, "حذف", modifier = Modifier.size(14.dp)) } })
                             }
                         }
                     }
-
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(value = recipientPhone, onValueChange = onRecipientPhoneChange, label = { Text("شماره گیرنده") }, placeholder = { Text("0917xxxxxxx") }, leadingIcon = { Icon(Icons.Rounded.Phone, null) }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1.3f))
                         OutlinedTextField(value = contactLabel, onValueChange = { contactLabel = it }, label = { Text("نام") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(0.8f))
-                        IconButton(onClick = { onSaveCurrentContact(contactLabel, recipientPhone) }) {
-                            Icon(Icons.Rounded.BookmarkAdd, "ذخیره مخاطب", tint = MaterialTheme.colorScheme.primary)
-                        }
+                        IconButton(onClick = { onSaveCurrentContact(contactLabel, recipientPhone) }) { Icon(Icons.Rounded.BookmarkAdd, "ذخیره مخاطب", tint = MaterialTheme.colorScheme.primary) }
                     }
                 }
             }
@@ -182,20 +140,12 @@ fun ExportAndReportSheet(
             OutlinedTextField(value = editableText, onValueChange = { editableText = it }, label = { Text("متن آماده ارسال (قابل ویرایش دستی)") }, minLines = 4, maxLines = 9, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth())
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { onSendSms(recipientPhone, editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) {
-                    Icon(Icons.Rounded.Sms, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("پیامک عادی", maxLines = 1)
-                }
-                Button(onClick = { onSendWhatsApp(recipientPhone, editableText) }, enabled = editableText.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A), contentColor = Color.White), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) {
-                    Icon(Icons.Rounded.Chat, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("واتساپ", maxLines = 1)
-                }
+                Button(onClick = { onSendSms(recipientPhone, editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { Icon(Icons.Rounded.Sms, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("پیامک عادی", maxLines = 1) }
+                Button(onClick = { onSendWhatsApp(recipientPhone, editableText) }, enabled = editableText.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A), contentColor = Color.White), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { Icon(Icons.Rounded.Chat, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("واتساپ", maxLines = 1) }
             }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilledTonalButton(onClick = { onShareText(editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(1.3f)) {
-                    Icon(Icons.Rounded.Send, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("شاد / ایتا / بله / سایر")
-                }
-                OutlinedButton(onClick = { onCopyText(editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(0.7f)) {
-                    Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("کپی")
-                }
+                FilledTonalButton(onClick = { onShareText(editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(1.3f)) { Icon(Icons.Rounded.Send, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("شاد / ایتا / بله / سایر") }
+                OutlinedButton(onClick = { onCopyText(editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(0.7f)) { Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("کپی") }
             }
 
             if (flaggedStudents.isNotEmpty()) {
@@ -227,27 +177,23 @@ fun ExportAndReportSheet(
                 FilledTonalButton(onClick = onExportDailyExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل حضور") }
                 OutlinedButton(onClick = onExportCsv, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Description, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("فایل CSV") }
             }
-            // خروجی دوحالته اکسل دفتر نمره: فقط همین عنوان یا کل عناوین
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalButton(onClick = { onExportGradebookExcel(true) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
                     Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
                     Text(if (selectedCategoryName.isNotBlank()) "اکسل $selectedCategoryName" else "اکسل همین عنوان", maxLines = 1)
                 }
                 OutlinedButton(onClick = { onExportGradebookExcel(false) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-                    Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
-                    Text("اکسل کل نمرات", maxLines = 1)
+                    Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل کل نمرات", maxLines = 1)
                 }
             }
-            OutlinedButton(onClick = onExportTemplateExcel, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("دریافت فایل نمونه Excel (XLSX)")
-            }
+            OutlinedButton(onClick = onExportTemplateExcel, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("دریافت فایل نمونه Excel (XLSX)") }
 
             HorizontalDivider()
-            Text("پشتیبان‌گیری کلی", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("پشتیبان‌گیری کلی (دانش‌آموزان، حضور، نمرات، یادداشت‌ها و برنامه)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             if (backupStats != null) {
                 Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "${toPersianDigits(backupStats.studentsCount.toString())} دانش‌آموز • ${toPersianDigits(backupStats.attendanceCount.toString())} حضور • ${toPersianDigits(backupStats.gradesCount.toString())} نمره • ${toPersianDigits(backupStats.contactsCount.toString())} مخاطب",
+                        text = "${toPersianDigits(backupStats.studentsCount.toString())} دانش‌آموز • ${toPersianDigits(backupStats.attendanceCount.toString())} حضور • ${toPersianDigits(backupStats.gradesCount.toString())} نمره • ${toPersianDigits(backupStats.notesCount.toString())} یادداشت",
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp)
                     )
                 }
@@ -262,9 +208,5 @@ fun ExportAndReportSheet(
 }
 
 fun statusLabelFa(st: AttendanceStatus): String = when (st) {
-    AttendanceStatus.ABSENT -> "غایب"
-    AttendanceStatus.LATE -> "تأخیر"
-    AttendanceStatus.EXCUSED -> "غیبت موجه"
-    AttendanceStatus.LEFT_CLASS -> "خروج از کلاس"
-    else -> "حاضر"
+    AttendanceStatus.ABSENT -> "غایب"; AttendanceStatus.LATE -> "تأخیر"; AttendanceStatus.EXCUSED -> "غیبت موجه"; AttendanceStatus.LEFT_CLASS -> "خروج از کلاس"; else -> "حاضر"
 }

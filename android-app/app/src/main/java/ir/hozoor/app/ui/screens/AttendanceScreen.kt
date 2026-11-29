@@ -28,16 +28,20 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -69,6 +73,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.hozoor.app.ui.components.ClassCategorySelector
@@ -77,6 +82,8 @@ import ir.hozoor.app.ui.components.ExpressiveAttendanceToolbar
 import ir.hozoor.app.ui.components.JalaliDatePickerDialog
 import ir.hozoor.app.ui.components.PeriodSelector
 import ir.hozoor.app.ui.components.QuickGradeDialog
+import ir.hozoor.app.ui.components.SessionNoteDialog
+import ir.hozoor.app.ui.components.SettingsSheet
 import ir.hozoor.app.ui.components.StudentAttendanceCard
 import ir.hozoor.app.ui.components.StudentEditDialog
 import ir.hozoor.app.ui.components.TimeWheelDialog
@@ -102,8 +109,9 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     val snackbar = remember { SnackbarHostState() }
 
     var showExportSheet by remember { mutableStateOf(false) }
+    var showSettingsSheet by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
-    var showTeacherPanel by remember { mutableStateOf(false) }
+    var showSessionNoteDialog by remember { mutableStateOf(false) }
     var showAddDialog by remember { mutableStateOf(false) }
     var editingStudent by remember { mutableStateOf<StudentAttendanceRow?>(null) }
     var timedStatusTarget by remember { mutableStateOf<Pair<StudentAttendanceRow, AttendanceStatus>?>(null) }
@@ -114,6 +122,11 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
 
     val selectedCatName = remember(state.gradeCategories, state.selectedGradeCategoryId) {
         state.gradeCategories.find { it.id == state.selectedGradeCategoryId }?.name.orEmpty()
+    }
+    val flaggedCount = state.summary.absent + state.summary.late + state.summary.excused + state.summary.leftClass
+    val displayedStudents = remember(state.students, state.filterOnlyFlagged) {
+        if (!state.filterOnlyFlagged) state.students
+        else state.students.filter { it.currentStatus != AttendanceStatus.PRESENT && it.currentStatus != AttendanceStatus.UNMARKED }
     }
 
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -142,15 +155,19 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
         context.contentResolver.openInputStream(uri)?.use { s -> viewModel.restoreBackupJson(s.bufferedReader(Charsets.UTF_8).readText()) }
     }
 
+    fun periodLabelFa(p: Period) = when (p) { Period.FIRST -> "زنگ اول"; Period.SECOND -> "زنگ دوم"; Period.THIRD -> "زنگ سوم"; Period.FOURTH -> "زنگ چهارم" }
+
+    fun currentClassTitle(): String = buildString {
+        if (state.selectedMajor.isNotBlank()) append("${state.selectedMajor} - ")
+        append("پایه ${state.selectedGrade}")
+        if (state.sectionsForSelection.size > 1) append(" شعبه ${toPersianDigits(state.selectedSection.toString())}")
+    }
+
     fun buildStudentNotice(s: StudentAttendanceRow, st: AttendanceStatus): String {
         val nPart = if (s.note.isNotBlank()) " (${s.note})" else ""
         val statusText = when (st) {
             AttendanceStatus.LATE -> {
-                val tStr = when {
-                    s.eventTime.isBlank() -> "با تأخیر"
-                    s.eventTime.contains(":") -> "با تأخیر (ساعت ${toPersianDigits(s.eventTime)})"
-                    else -> "با ${toPersianDigits(s.eventTime)} دقیقه تأخیر"
-                }
+                val tStr = when { s.eventTime.isBlank() -> "با تأخیر"; s.eventTime.contains(":") -> "با تأخیر (ساعت ${toPersianDigits(s.eventTime)})"; else -> "با ${toPersianDigits(s.eventTime)} دقیقه تأخیر" }
                 "$tStr$nPart حاضر شده است"
             }
             AttendanceStatus.LEFT_CLASS -> {
@@ -160,15 +177,9 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
             AttendanceStatus.EXCUSED -> "دارای غیبت موجه بوده است"
             else -> "غایب بوده است"
         }
-        val pTitle = when (state.selectedPeriod) { Period.FIRST -> "زنگ اول"; Period.SECOND -> "زنگ دوم"; Period.THIRD -> "زنگ سوم"; Period.FOURTH -> "زنگ چهارم" }
-        val cls = buildString {
-            if (state.selectedMajor.isNotBlank()) append("${state.selectedMajor} - ")
-            append("پایه ${state.selectedGrade}")
-            if (state.sectionsForSelection.size > 1) append(" شعبه ${toPersianDigits(state.selectedSection.toString())}")
-        }
         val les = if (state.lessonName.isNotBlank()) "در درس ${state.lessonName} " else ""
         val tch = if (state.teacherName.isNotBlank()) " با دبیر ${state.teacherName}" else ""
-        return "سلام علیکم، دانش‌آموز ${s.firstName} ${s.lastName}، فرزند ${s.fatherName.ifBlank { "ثبت نشده" }}، $cls، ${les}مورخه ${state.jalaliDate} ($pTitle)$tch $statusText."
+        return "سلام علیکم، دانش‌آموز ${s.firstName} ${s.lastName}، فرزند ${s.fatherName.ifBlank { "ثبت نشده" }}، ${currentClassTitle()}، ${les}مورخه ${state.jalaliDate} (${periodLabelFa(state.selectedPeriod)})$tch $statusText."
     }
 
     LaunchedEffect(state.snackbarMessage) {
@@ -178,11 +189,14 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         Box(modifier = Modifier.fillMaxSize().padding(pad)) {
             Column(modifier = Modifier.fillMaxSize()) {
+                // هدر تمیز با آیکون تنظیمات (⚙️)، رنگ پویا (🎨) و تاریک/روشن (🌙/☀️)
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(state.selectedClass?.schoolName?.ifBlank { "سامانه حضور و غیاب" } ?: "سامانه حضور و غیاب", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
+                        Text(state.selectedClass?.schoolName?.ifBlank { "سامانه حضور و غیاب" } ?: "سامانه حضور و غیاب", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(state.jalaliDate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
+                    FilledTonalIconButton(onClick = { showSettingsSheet = true }) { Icon(Icons.Rounded.Settings, "تنظیمات و برنامه هفتگی") }
+                    Spacer(Modifier.width(4.dp))
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                         FilledTonalIconButton(onClick = viewModel::toggleDynamicColor) {
                             Icon(Icons.Rounded.Palette, "رنگ پویا", tint = if (state.dynamicColorEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
@@ -194,28 +208,31 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                     }
                 }
 
+                // نوار تقویم شمسی + دکمه یادداشت جلسه (جایگزین پنل شلوغ قبلی)
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilledTonalButton(onClick = { showDatePicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) {
                         Icon(Icons.Rounded.CalendarMonth, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("تقویم شمسی", maxLines = 1)
                     }
                     IconButton(onClick = { viewModel.shiftDate(-1) }) { Icon(Icons.Rounded.ChevronRight, "روز قبل") }
                     IconButton(onClick = { viewModel.shiftDate(1) }) { Icon(Icons.Rounded.ChevronLeft, "روز بعد") }
-                    OutlinedButton(onClick = { showTeacherPanel = !showTeacherPanel }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                        Text("دبیر و درس"); Icon(if (showTeacherPanel) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
+                    val hasNoteToday = state.sessionTopic.isNotBlank() || state.sessionHomework.isNotBlank()
+                    if (state.classes.isNotEmpty()) {
+                        OutlinedButton(onClick = { showSessionNoteDialog = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
+                            Icon(Icons.Rounded.EventNote, null, modifier = Modifier.size(16.dp), tint = if (hasNoteToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (hasNoteToday) "یادداشت ✓" else "یادداشت جلسه", maxLines = 1)
+                        }
                     }
                 }
 
-                AnimatedVisibility(visible = showTeacherPanel) {
-                    Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(value = state.teacherName, onValueChange = viewModel::updateTeacherName, label = { Text("نام دبیر") }, singleLine = true, modifier = Modifier.weight(1f))
-                                OutlinedTextField(value = state.lessonName, onValueChange = viewModel::updateLessonName, label = { Text("نام درس") }, singleLine = true, modifier = Modifier.weight(1f))
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedTextField(value = state.principalPhone, onValueChange = viewModel::updatePrincipalPhone, label = { Text("موبایل مدیر") }, singleLine = true, modifier = Modifier.weight(1.4f))
-                                OutlinedTextField(value = state.classTime, onValueChange = viewModel::updateClassTime, label = { Text("ساعت") }, singleLine = true, modifier = Modifier.weight(0.8f))
-                            }
+                // نوار ظریف برنامه هفتگی هوشمند (فقط وقتی خودکار انتخاب شده باشد)
+                AnimatedVisibility(visible = state.autoScheduleBanner.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
+                        Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(state.autoScheduleBanner, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            IconButton(onClick = viewModel::dismissAutoBanner, modifier = Modifier.size(22.dp)) { Icon(Icons.Rounded.Close, "بستن", modifier = Modifier.size(15.dp)) }
                         }
                     }
                 }
@@ -240,33 +257,22 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                         AnimatedContent(state.activeTab, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "tabs") { tab ->
                             when (tab) {
                                 1 -> GradebookContent(
-                                    majors = state.majors, selectedMajor = state.selectedMajor,
-                                    grades = state.gradesForSelection, selectedGrade = state.selectedGrade,
+                                    majors = state.majors, selectedMajor = state.selectedMajor, grades = state.gradesForSelection, selectedGrade = state.selectedGrade,
                                     sections = state.sectionsForSelection, selectedSection = state.selectedSection,
                                     onSelectMajor = viewModel::selectMajor, onSelectGrade = viewModel::selectGrade, onSelectSection = viewModel::selectSection,
-                                    categories = state.gradeCategories, selectedCategoryId = state.selectedGradeCategoryId,
-                                    studentGrades = state.classGrades,
+                                    categories = state.gradeCategories, selectedCategoryId = state.selectedGradeCategoryId, studentGrades = state.classGrades,
                                     searchQuery = state.gradebookSearchQuery, onSearchChange = viewModel::updateGradebookSearch,
                                     onSelectCategory = viewModel::selectGradeCategory, onAddCategory = viewModel::addGradeCategory,
                                     onDeleteCategory = viewModel::deleteGradeCategory, onSaveGrade = viewModel::setStudentGrade,
-                                    onExportGradebookExcel = { onlySelected ->
-                                        viewModel.exportGradebookExcel(onlySelected) { n, b ->
-                                            FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل دفتر نمره")
-                                        }
-                                    }
+                                    onExportGradebookExcel = { onlySelected -> viewModel.exportGradebookExcel(onlySelected) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل دفتر نمره") } }
                                 )
                                 2 -> MonthlyReportContent(
-                                    majors = state.majors, selectedMajor = state.selectedMajor,
-                                    grades = state.gradesForSelection, selectedGrade = state.selectedGrade,
+                                    majors = state.majors, selectedMajor = state.selectedMajor, grades = state.gradesForSelection, selectedGrade = state.selectedGrade,
                                     sections = state.sectionsForSelection, selectedSection = state.selectedSection,
                                     onSelectMajor = viewModel::selectMajor, onSelectGrade = viewModel::selectGrade, onSelectSection = viewModel::selectSection,
-                                    analytics = state.classAnalytics, report = state.monthlyReport,
-                                    searchQuery = state.monthlySearchQuery, onSearchChange = viewModel::updateMonthlySearch,
-                                    sortByAbsence = state.sortMonthlyByAbsence,
-                                    onShiftMonth = viewModel::shiftJalaliMonth, onToggleSort = viewModel::toggleMonthlySort,
-                                    onInspectStudent = viewModel::openStudentMonthlyDetails,
-                                    inspectingStudent = state.inspectingMonthlyStudent,
-                                    inspectingEvents = state.inspectingMonthlyEvents,
+                                    analytics = state.classAnalytics, report = state.monthlyReport, searchQuery = state.monthlySearchQuery, onSearchChange = viewModel::updateMonthlySearch,
+                                    sortByAbsence = state.sortMonthlyByAbsence, onShiftMonth = viewModel::shiftJalaliMonth, onToggleSort = viewModel::toggleMonthlySort,
+                                    onInspectStudent = viewModel::openStudentMonthlyDetails, inspectingStudent = state.inspectingMonthlyStudent, inspectingEvents = state.inspectingMonthlyEvents,
                                     onDismissInspect = viewModel::closeStudentMonthlyDetails,
                                     onExportExcel = { viewModel.exportMonthlyExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل ماهانه") } },
                                     onExportCsv = { viewModel.exportMonthlyCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "CSV ماهانه") } },
@@ -280,16 +286,63 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                                         Spacer(Modifier.height(6.dp))
                                         PeriodSelector(state.selectedPeriod, viewModel::selectPeriod)
                                         SummaryHeaderCard(state.summary)
-                                        OutlinedTextField(
-                                            value = state.searchQuery, onValueChange = viewModel::updateSearch,
-                                            placeholder = { Text("جستجوی نام، نام خانوادگی، پدر یا کد ملی...") },
-                                            leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                                            trailingIcon = { if (state.searchQuery.isNotEmpty()) IconButton(onClick = { viewModel.updateSearch("") }) { Icon(Icons.Rounded.Close, "پاک") } },
-                                            singleLine = true, shape = RoundedCornerShape(22.dp),
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                                        )
+
+                                        // یادآور فشرده سرفصل تدریس امروز یا آخرین جلسه قبلی همین کلاس
+                                        val noteBanner = when {
+                                            state.sessionTopic.isNotBlank() || state.sessionHomework.isNotBlank() ->
+                                                buildString {
+                                                    append("تدریس امروز: ${state.sessionTopic.ifBlank { "—" }}")
+                                                    if (state.sessionHomework.isNotBlank()) append(" | تکلیف: ${state.sessionHomework}")
+                                                }
+                                            state.lastSessionHint.isNotBlank() -> state.lastSessionHint
+                                            else -> ""
+                                        }
+                                        if (noteBanner.isNotBlank()) {
+                                            Surface(
+                                                onClick = { showSessionNoteDialog = true },
+                                                shape = RoundedCornerShape(16.dp),
+                                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f),
+                                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)
+                                            ) {
+                                                Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(if (state.sessionTopic.isNotBlank()) Icons.Rounded.EventNote else Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
+                                                    Spacer(Modifier.width(7.dp))
+                                                    Text(noteBanner, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                                }
+                                            }
+                                        }
+
+                                        // نوار جستجو + فیلتر سریع فقط غایبین/تأخیری‌ها/خروج
+                                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedTextField(
+                                                value = state.searchQuery, onValueChange = viewModel::updateSearch,
+                                                placeholder = { Text("جستجو...") },
+                                                leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                                                trailingIcon = { if (state.searchQuery.isNotEmpty()) IconButton(onClick = { viewModel.updateSearch("") }) { Icon(Icons.Rounded.Close, "پاک") } },
+                                                singleLine = true, shape = RoundedCornerShape(20.dp), modifier = Modifier.weight(1f)
+                                            )
+                                            FilterChip(
+                                                selected = state.filterOnlyFlagged,
+                                                onClick = viewModel::toggleFilterOnlyFlagged,
+                                                leadingIcon = { Icon(Icons.Rounded.FilterList, null, modifier = Modifier.size(16.dp)) },
+                                                label = { Text("غایب/تأخیر (${toPersianDigits(flaggedCount.toString())})", maxLines = 1) }
+                                            )
+                                        }
                                     }
-                                    itemsIndexed(state.students, key = { _, s -> s.studentId }, contentType = { _, _ -> "stu" }) { idx, stu ->
+
+                                    if (displayedStudents.isEmpty() && state.filterOnlyFlagged) {
+                                        item(key = "all_present_empty") {
+                                            Surface(shape = RoundedCornerShape(20.dp), color = StatusColors.Present.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                                                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Icon(Icons.Rounded.CheckCircle, null, tint = StatusColors.Present)
+                                                    Spacer(Modifier.width(10.dp))
+                                                    Text("در این زنگ همه دانش‌آموزان حاضر هستند!", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    itemsIndexed(displayedStudents, key = { _, s -> s.studentId }, contentType = { _, _ -> "stu" }) { idx, stu ->
                                         StudentAttendanceCard(
                                             indexInClass = idx + 1, student = stu, selectedPeriod = state.selectedPeriod,
                                             onStatusChange = { viewModel.setStudentStatus(stu.studentId, it) },
@@ -325,17 +378,43 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
         }
     }
 
+    if (showSettingsSheet) {
+        SettingsSheet(
+            teacherName = state.teacherName,
+            lessonName = state.lessonName,
+            autoScheduleEnabled = state.autoScheduleEnabled,
+            classes = state.classes,
+            bellTimes = state.bellTimes,
+            weeklySchedule = state.weeklySchedule,
+            onTeacherNameChange = viewModel::updateTeacherName,
+            onLessonNameChange = viewModel::updateLessonName,
+            onToggleAutoSchedule = viewModel::toggleAutoSchedule,
+            onApplyScheduleNow = { viewModel.applySmartScheduleNow(); showSettingsSheet = false },
+            onSaveBellTime = viewModel::setBellTime,
+            onSetScheduleSlot = viewModel::setScheduleSlot,
+            onClearScheduleSlot = viewModel::clearScheduleSlot,
+            onDismiss = { showSettingsSheet = false }
+        )
+    }
+
+    if (showSessionNoteDialog) {
+        SessionNoteDialog(
+            classTitle = currentClassTitle(),
+            dateAndPeriod = "${state.jalaliDate} • ${periodLabelFa(state.selectedPeriod)}",
+            lastSessionHint = state.lastSessionHint,
+            initialTopic = state.sessionTopic,
+            initialHomework = state.sessionHomework,
+            onSave = viewModel::saveSessionNote,
+            onDismiss = { showSessionNoteDialog = false }
+        )
+    }
+
     if (showDatePicker) {
         val ym = remember(state.selectedDate) { viewModel.currentDateJalaliYearMonth() }
         JalaliDatePickerDialog(ym.year, ym.month, state.selectedDate.toString(), viewModel::getJalaliCalendarGrid, viewModel::selectDateIso) { showDatePicker = false }
     }
     timedStatusTarget?.let { (stu, targetStatus) ->
-        TimeWheelDialog(
-            student = stu,
-            targetStatus = targetStatus,
-            onConfirm = { value, reason -> viewModel.setStudentStatus(stu.studentId, targetStatus, value, reason) },
-            onDismiss = { timedStatusTarget = null }
-        )
+        TimeWheelDialog(stu, targetStatus, { v, r -> viewModel.setStudentStatus(stu.studentId, targetStatus, v, r) }) { timedStatusTarget = null }
     }
     gradingStudent?.let { stu ->
         QuickGradeDialog("${stu.firstName} ${stu.lastName}", state.gradeCategories, state.selectedGradeCategoryId, stu.latestGrade, "", { cid, sc, nt -> viewModel.setStudentGrade(stu.studentId, cid, sc, nt) }) { gradingStudent = null }
@@ -361,18 +440,10 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
 
     if (showExportSheet) {
         ExportAndReportSheet(
-            report = state.principalReport,
-            summary = state.summary,
-            students = state.students,
-            savedContacts = state.savedContacts,
-            backupStats = state.backupStats,
-            selectedCategoryName = selectedCatName,
-            wholeSchool = state.reportWholeSchool,
-            recipientName = state.recipientName,
-            recipientPhone = state.principalPhone,
-            feedbackMessage = state.sheetFeedback,
-            onToggleWholeSchool = { viewModel.prepareExportSheet(it) },
-            onRecipientPhoneChange = viewModel::updatePrincipalPhone,
+            report = state.principalReport, summary = state.summary, students = state.students, savedContacts = state.savedContacts,
+            backupStats = state.backupStats, selectedCategoryName = selectedCatName, wholeSchool = state.reportWholeSchool,
+            recipientName = state.recipientName, recipientPhone = state.principalPhone, feedbackMessage = state.sheetFeedback,
+            onToggleWholeSchool = { viewModel.prepareExportSheet(it) }, onRecipientPhoneChange = viewModel::updatePrincipalPhone,
             onPickPhoneContact = {
                 runCatching { contactPicker.launch(FileShareHelper.createPickPhoneContactIntent(context)) }
                     .onFailure {
@@ -380,10 +451,8 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                             .onFailure { viewModel.setSheetFeedback("اپلیکیشن مخاطبین پیدا نشد؛ شماره را دستی وارد کنید.") }
                     }
             },
-            onSelectSavedContact = { c -> viewModel.updateRecipient(c.name, c.phone) },
-            onSaveCurrentContact = { n, p -> viewModel.saveContact(n, "", p) },
-            onDeleteSavedContact = viewModel::deleteContact,
-            onLoadPeriodGroupMessage = viewModel::generatePeriodGroupMessage,
+            onSelectSavedContact = { c -> viewModel.updateRecipient(c.name, c.phone) }, onSaveCurrentContact = { n, p -> viewModel.saveContact(n, "", p) },
+            onDeleteSavedContact = viewModel::deleteContact, onLoadPeriodGroupMessage = viewModel::generatePeriodGroupMessage,
             onSendSms = { ph, txt -> if (!FileShareHelper.openSmsApp(context, ph, txt)) viewModel.setSheetFeedback("برنامه پیامک باز نشد") },
             onSendWhatsApp = { ph, txt -> FileShareHelper.openWhatsApp(context, ph, txt) },
             onShareText = { txt -> FileShareHelper.shareText(context, txt, "ارسال گزارش") },
@@ -391,11 +460,7 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
             onNotifyParentSms = { st -> FileShareHelper.openSmsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
             onNotifyParentWhatsApp = { st -> FileShareHelper.openWhatsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
             onExportDailyExcel = { viewModel.exportDailyExcel(state.reportWholeSchool) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل حضور") } },
-            onExportGradebookExcel = { onlySelected ->
-                viewModel.exportGradebookExcel(onlySelected) { n, b ->
-                    FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل نمرات")
-                }
-            },
+            onExportGradebookExcel = { onlySelected -> viewModel.exportGradebookExcel(onlySelected) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل نمرات") } },
             onExportCsv = { viewModel.exportCurrentClassCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "فایل CSV") } },
             onExportTemplateExcel = { viewModel.exportTemplateExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "نمونه Excel") } },
             onSaveBackupToDevice = { viewModel.exportBackupJson { n, b -> pendingBackupBytes = b; saveBackupLauncher.launch(n) } },

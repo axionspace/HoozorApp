@@ -51,106 +51,60 @@ import uniffi.hozoor_core.StudentGradeRow
 
 @Composable
 fun GradebookContent(
-    majors: List<String>, selectedMajor: String,
-    grades: List<String>, selectedGrade: String,
+    majors: List<String>, selectedMajor: String, grades: List<String>, selectedGrade: String,
     sections: List<Int>, selectedSection: Int,
     onSelectMajor: (String) -> Unit, onSelectGrade: (String) -> Unit, onSelectSection: (Int) -> Unit,
-    categories: List<GradeCategory>,
-    selectedCategoryId: Long,
-    studentGrades: List<StudentGradeRow>,
-    searchQuery: String,
-    onSearchChange: (String) -> Unit,
-    onSelectCategory: (Long) -> Unit,
-    onAddCategory: (String) -> Unit,
-    onDeleteCategory: (Long) -> Unit,
-    onSaveGrade: (Long, Long, String, String) -> Unit,
-    onExportGradebookExcel: (onlySelectedCategory: Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    categories: List<GradeCategory>, selectedCategoryId: Long, studentGrades: List<StudentGradeRow>,
+    searchQuery: String, onSearchChange: (String) -> Unit,
+    onSelectCategory: (Long) -> Unit, onAddCategory: (String) -> Unit, onDeleteCategory: (Long) -> Unit,
+    onSaveGrade: (Long, Long, String, String) -> Unit, onExportGradebookExcel: (Boolean) -> Unit, modifier: Modifier = Modifier
 ) {
     var showAddCatDialog by remember { mutableStateOf(false) }
     var editingRow by remember { mutableStateOf<StudentGradeRow?>(null) }
-
-    val selectedCatName = remember(categories, selectedCategoryId) {
-        categories.find { it.id == selectedCategoryId }?.name.orEmpty()
-    }
+    val selectedCatName = remember(categories, selectedCategoryId) { categories.find { it.id == selectedCategoryId }?.name.orEmpty() }
     val filtered = remember(studentGrades, searchQuery) {
         val q = FileShareHelper.normalizePersianSearch(searchQuery)
-        if (q.isEmpty()) studentGrades
-        else studentGrades.filter { r ->
-            FileShareHelper.normalizePersianSearch("${r.firstName} ${r.lastName} ${r.fatherName} ${r.score}").contains(q)
-        }
+        if (q.isEmpty()) studentGrades else studentGrades.filter { r -> FileShareHelper.normalizePersianSearch("${r.firstName} ${r.lastName} ${r.fatherName} ${r.score}").contains(q) }
     }
 
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp, top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(key = "gb_cats") {
-            ClassCategorySelector(majors, selectedMajor, grades, selectedGrade, sections, selectedSection, onSelectMajor, onSelectGrade, onSelectSection)
-        }
+        item(key = "gb_cats") { ClassCategorySelector(majors, selectedMajor, grades, selectedGrade, sections, selectedSection, onSelectMajor, onSelectGrade, onSelectSection) }
         item(key = "gb_header") {
             Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Text("عناوین نمره (مستمر، پودمانی، دلخواه)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                        FilledTonalButton(onClick = { showAddCatDialog = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                            Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("عنوان جدید")
-                        }
+                        FilledTonalButton(onClick = { showAddCatDialog = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(3.dp)); Text("عنوان جدید") }
                     }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(categories, key = { it.id }) { cat ->
-                            FilterChip(selected = cat.id == selectedCategoryId, onClick = { onSelectCategory(cat.id) }, label = { Text(cat.name, fontWeight = if (cat.id == selectedCategoryId) FontWeight.ExtraBold else FontWeight.Medium) })
-                        }
+                        items(categories, key = { it.id }) { cat -> FilterChip(selected = cat.id == selectedCategoryId, onClick = { onSelectCategory(cat.id) }, label = { Text(cat.name, fontWeight = if (cat.id == selectedCategoryId) FontWeight.ExtraBold else FontWeight.Medium) }) }
                     }
-                    // دو دکمه مجزا برای خروجی اکسل: فقط همین تگ انتخاب‌شده | کل تگ‌ها
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalButton(
-                            onClick = { onExportGradebookExcel(true) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
+                        FilledTonalButton(onClick = { onExportGradebookExcel(true) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), modifier = Modifier.weight(1f)) {
                             Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
                             Text(if (selectedCatName.isNotBlank()) "اکسل $selectedCatName" else "اکسل همین عنوان", maxLines = 1)
                         }
-                        OutlinedButton(
-                            onClick = { onExportGradebookExcel(false) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
-                            Text("اکسل کل عناوین", maxLines = 1)
+                        OutlinedButton(onClick = { onExportGradebookExcel(false) }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp), modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل کل عناوین", maxLines = 1)
                         }
-                        if (categories.size > 1 && selectedCategoryId > 0) {
-                            IconButton(onClick = { onDeleteCategory(selectedCategoryId) }) { Icon(Icons.Rounded.Delete, "حذف عنوان", tint = MaterialTheme.colorScheme.error) }
-                        }
+                        if (categories.size > 1 && selectedCategoryId > 0) IconButton(onClick = { onDeleteCategory(selectedCategoryId) }) { Icon(Icons.Rounded.Delete, "حذف عنوان", tint = MaterialTheme.colorScheme.error) }
                     }
                 }
             }
         }
         item(key = "gb_search") {
-            OutlinedTextField(
-                value = searchQuery, onValueChange = onSearchChange,
-                placeholder = { Text("جستجوی دانش‌آموز در دفتر نمره...") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                trailingIcon = { if (searchQuery.isNotEmpty()) IconButton(onClick = { onSearchChange("") }) { Icon(Icons.Rounded.Close, "پاک کردن") } },
-                singleLine = true, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            )
+            OutlinedTextField(value = searchQuery, onValueChange = onSearchChange, placeholder = { Text("جستجوی دانش‌آموز در دفتر نمره...") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, trailingIcon = { if (searchQuery.isNotEmpty()) IconButton(onClick = { onSearchChange("") }) { Icon(Icons.Rounded.Close, "پاک کردن") } }, singleLine = true, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         }
         itemsIndexed(filtered, key = { _, r -> r.studentId }) { idx, row ->
             Surface(onClick = { editingRow = row }, shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
                 Row(modifier = Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${toPersianDigits((idx + 1).toString())}. ${row.firstName} ${row.lastName}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        val sub = buildString {
-                            if (row.fatherName.isNotBlank()) append("فرزند ${row.fatherName}")
-                            if (row.note.isNotBlank()) { if (isNotEmpty()) append(" • "); append(row.note) }
-                        }
+                        val sub = buildString { if (row.fatherName.isNotBlank()) append("فرزند ${row.fatherName}"); if (row.note.isNotBlank()) { if (isNotEmpty()) append(" • "); append(row.note) } }
                         if (sub.isNotBlank()) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Surface(shape = RoundedCornerShape(14.dp), color = if (row.score.isNotBlank()) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh) {
-                        Text(
-                            text = if (row.score.isNotBlank()) toPersianDigits(row.score) else "ثبت نمره",
-                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold,
-                            color = if (row.score.isNotBlank()) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                        )
+                        Text(if (row.score.isNotBlank()) toPersianDigits(row.score) else "ثبت نمره", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = if (row.score.isNotBlank()) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                     }
                 }
             }
@@ -172,8 +126,5 @@ fun GradebookContent(
             }
         }
     }
-
-    editingRow?.let { row ->
-        QuickGradeDialog("${row.firstName} ${row.lastName}", categories, selectedCategoryId, row.score, row.note, { cid, sc, nt -> onSaveGrade(row.studentId, cid, sc, nt) }) { editingRow = null }
-    }
+    editingRow?.let { row -> QuickGradeDialog("${row.firstName} ${row.lastName}", categories, selectedCategoryId, row.score, row.note, { cid, sc, nt -> onSaveGrade(row.studentId, cid, sc, nt) }) { editingRow = null } }
 }

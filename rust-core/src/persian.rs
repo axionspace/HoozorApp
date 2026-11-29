@@ -53,6 +53,22 @@ pub fn grade_rank(g: &str) -> i32 {
 
 pub fn is_middle_grade(g: &str) -> bool { matches!(normalize_persian(g).as_str(), "هفتم" | "هشتم" | "نهم") }
 
+/// اندیس روز هفته ایرانی از تاریخ میلادی ISO: 0=شنبه .. 5=پنج‌شنبه، 6=جمعه
+pub fn iso_to_persian_weekday(iso: &str) -> Option<i32> {
+    let p: Vec<&str> = iso.split('-').collect();
+    if p.len() != 3 { return None; }
+    let (Ok(gy), Ok(gm), Ok(gd)) = (p[0].parse::<i32>(), p[1].parse::<u32>(), p[2].parse::<u32>()) else { return None; };
+    if !(1..=12).contains(&gm) || !(1..=31).contains(&gd) { return None; }
+    Some(((sun_wd(gy, gm, gd) + 1) % 7) as i32)
+}
+
+pub fn persian_weekday_name(idx: i32) -> &'static str {
+    match idx {
+        0 => "شنبه", 1 => "یکشنبه", 2 => "دوشنبه", 3 => "سه‌شنبه",
+        4 => "چهارشنبه", 5 => "پنج‌شنبه", 6 => "جمعه", _ => "",
+    }
+}
+
 pub fn format_iso_to_jalali(iso: &str) -> String {
     let p: Vec<&str> = iso.split('-').collect();
     if p.len() != 3 { return to_persian_digits(iso); }

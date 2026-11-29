@@ -57,9 +57,7 @@ fun JalaliDatePickerDialog(initialYear: Int, initialMonth: Int, selectedIso: Str
                     IconButton(onClick = { if (month == 12) { month = 1; year += 1 } else month += 1 }) { Icon(Icons.Rounded.ChevronLeft, "ماه بعد") }
                 }
                 Spacer(Modifier.height(8.dp))
-                Row(modifier = Modifier.fillMaxWidth()) {
-                    WEEK_HDR.forEachIndexed { idx, w -> Text(w, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = if (idx == 6) StatusColors.Absent else MaterialTheme.colorScheme.primary) }
-                }
+                Row(modifier = Modifier.fillMaxWidth()) { WEEK_HDR.forEachIndexed { idx, w -> Text(w, modifier = Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, color = if (idx == 6) StatusColors.Absent else MaterialTheme.colorScheme.primary) } }
                 Spacer(Modifier.height(6.dp))
                 val cells: List<JalaliDayCell?> = List(grid.leadingBlanks) { null } + grid.days
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -70,12 +68,9 @@ fun JalaliDatePickerDialog(initialYear: Int, initialMonth: Int, selectedIso: Str
                                 else {
                                     val isSel = cell.dateIso == selectedIso
                                     val isToday = cell.dateIso == todayIso
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = when { isSel -> MaterialTheme.colorScheme.primary; cell.isFriday -> StatusColors.Absent.copy(alpha = 0.14f); else -> MaterialTheme.colorScheme.surface },
-                                        border = if (isToday && !isSel) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null,
-                                        modifier = Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).clickable { onSelectIso(cell.dateIso); onDismiss() }
-                                    ) { Box(contentAlignment = Alignment.Center) { Text(toPersianDigits(cell.day.toString()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = when { isSel -> MaterialTheme.colorScheme.onPrimary; cell.isFriday -> StatusColors.Absent; else -> MaterialTheme.colorScheme.onSurface }) } }
+                                    Surface(shape = RoundedCornerShape(10.dp), color = when { isSel -> MaterialTheme.colorScheme.primary; cell.isFriday -> StatusColors.Absent.copy(alpha = 0.14f); else -> MaterialTheme.colorScheme.surface }, border = if (isToday && !isSel) BorderStroke(2.dp, MaterialTheme.colorScheme.primary) else null, modifier = Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(10.dp)).clickable { onSelectIso(cell.dateIso); onDismiss() }) {
+                                        Box(contentAlignment = Alignment.Center) { Text(toPersianDigits(cell.day.toString()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = when { isSel -> MaterialTheme.colorScheme.onPrimary; cell.isFriday -> StatusColors.Absent; else -> MaterialTheme.colorScheme.onSurface }) }
+                                    }
                                 }
                             }
                             repeat(7 - week.size) { Spacer(Modifier.weight(1f).aspectRatio(1f)) }

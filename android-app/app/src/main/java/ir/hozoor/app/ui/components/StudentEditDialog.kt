@@ -3,13 +3,19 @@ package ir.hozoor.app.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.EventNote
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -21,6 +27,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -75,6 +82,62 @@ fun QuickGradeDialog(studentName: String, categories: List<GradeCategory>, initi
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("انصراف") }
                     Button(onClick = { if (catId > 0) onSave(catId, score, note); onDismiss() }, modifier = Modifier.weight(1f)) { Text("ذخیره نمره") }
+                }
+            }
+        }
+    }
+}
+
+/** دیالوگ سرفصل تدریس و یادداشت جلسه (دفترچه پیگیری معلم همراه با یادآور خودکار جلسه قبل) */
+@Composable
+fun SessionNoteDialog(
+    classTitle: String,
+    dateAndPeriod: String,
+    lastSessionHint: String,
+    initialTopic: String,
+    initialHomework: String,
+    onSave: (topic: String, homework: String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var topic by remember(initialTopic) { mutableStateOf(initialTopic) }
+    var homework by remember(initialHomework) { mutableStateOf(initialHomework) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
+            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.EventNote, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Column {
+                        Text("سرفصل تدریس و یادداشت جلسه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                        Text("$classTitle • $dateAndPeriod", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+
+                if (lastSessionHint.isNotBlank()) {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+                            Spacer(Modifier.width(8.dp))
+                            Text(lastSessionHint, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = topic, onValueChange = { topic = it },
+                    label = { Text("سرفصل تدریس امروز (مثلاً تا صفحه ۴۸ / پودمان ۲)") },
+                    minLines = 2, maxLines = 4, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = homework, onValueChange = { homework = it },
+                    label = { Text("تکلیف یا یادآوری جلسه بعد (اختیاری)") },
+                    minLines = 1, maxLines = 3, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(1f)) { Text("انصراف") }
+                    Button(onClick = { onSave(topic, homework); onDismiss() }, modifier = Modifier.weight(1f)) { Text("ذخیره یادداشت") }
                 }
             }
         }

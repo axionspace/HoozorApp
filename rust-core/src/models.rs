@@ -71,7 +71,27 @@ pub struct StudentAttendanceRow {
 pub struct PeriodSummary { pub total: i32, pub present: i32, pub absent: i32, pub late: i32, pub excused: i32, pub left_class: i32 }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct ClassAttendanceSnapshot { pub jalali_date: String, pub is_period_saved: bool, pub summary: PeriodSummary, pub students: Vec<StudentAttendanceRow> }
+pub struct ClassAttendanceSnapshot {
+    pub jalali_date: String, pub is_period_saved: bool,
+    pub session_topic: String, pub session_homework: String, pub last_session_hint: String,
+    pub summary: PeriodSummary, pub students: Vec<StudentAttendanceRow>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ScheduleSlot {
+    pub weekday: i32, // 0=شنبه .. 5=پنج‌شنبه
+    pub period: Period,
+    pub major: String, pub grade: String, pub section: i32, pub lesson_name: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct BellTimeRange { pub period: Period, pub start_time: String, pub end_time: String }
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ResolvedSchedule {
+    pub matched: bool, pub period: Period,
+    pub major: String, pub grade: String, pub section: i32, pub lesson_name: String, pub label: String,
+}
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ImportReport { pub imported_count: i32, pub skipped_count: i32, pub classes_count: i32 }
@@ -92,7 +112,7 @@ pub struct StudentGradeRow { pub student_id: i64, pub first_name: String, pub la
 pub struct SavedContact { pub id: i64, pub name: String, pub role: String, pub phone: String }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct BackupStats { pub students_count: i32, pub classes_count: i32, pub attendance_count: i32, pub grades_count: i32, pub contacts_count: i32 }
+pub struct BackupStats { pub students_count: i32, pub classes_count: i32, pub attendance_count: i32, pub grades_count: i32, pub contacts_count: i32, pub notes_count: i32 }
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct TopStudentCount { pub full_name: String, pub count: i32 }

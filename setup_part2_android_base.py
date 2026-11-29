@@ -45,8 +45,8 @@ android {
         applicationId = "ir.hozoor.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 7
-        versionName = "5.2.0"
+        versionCode = 8
+        versionName = "6.0.0"
     }
 
     signingConfigs {
@@ -211,8 +211,6 @@ import ir.hozoor.app.ui.theme.HozoorExpressiveTheme
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-
-    /** قفل ریشه‌ای زبان فارسی و جهت RTL در سطح سیستم‌عامل اندروید تا هیچ دیالوگی روی گوشی ARM32 پرش LTR->RTL نداشته باشد */
     override fun attachBaseContext(newBase: Context) {
         val faLocale = Locale("fa", "IR")
         Locale.setDefault(faLocale)
@@ -293,9 +291,7 @@ object FileShareHelper {
     }
 
     fun createPickPhoneContactIntent(context: Context): Intent {
-        val intent = Intent(Intent.ACTION_PICK).apply {
-            type = ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE
-        }
+        val intent = Intent(Intent.ACTION_PICK).apply { type = ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE }
         val pm = context.packageManager
         val resolved = runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList())
         val safeList = resolved.filter { info ->
@@ -336,11 +332,9 @@ object FileShareHelper {
             context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
                     val name = listOf("display_name", "display_name_primary", "name")
-                        .firstNotNullOfOrNull { col -> c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) } }
-                        .orEmpty()
+                        .firstNotNullOfOrNull { col -> c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) } }.orEmpty()
                     val rawNum = listOf("data1", "number", "phone")
-                        .firstNotNullOfOrNull { col -> c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) } }
-                        .orEmpty()
+                        .firstNotNullOfOrNull { col -> c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) } }.orEmpty()
                     cleanIranPhone(rawNum)?.let { cleaned -> name.ifBlank { "مخاطب" } to cleaned }
                 } else null
             }
@@ -533,6 +527,7 @@ import kotlinx.coroutines.withContext
 import uniffi.hozoor_core.AttendanceEngine
 import uniffi.hozoor_core.AttendanceStatus
 import uniffi.hozoor_core.BackupStats
+import uniffi.hozoor_core.BellTimeRange
 import uniffi.hozoor_core.ClassAnalytics
 import uniffi.hozoor_core.ClassGroup
 import uniffi.hozoor_core.GradeCategory
@@ -543,10 +538,13 @@ import uniffi.hozoor_core.Period
 import uniffi.hozoor_core.PeriodSummary
 import uniffi.hozoor_core.PrincipalReportBundle
 import uniffi.hozoor_core.SavedContact
+import uniffi.hozoor_core.ScheduleSlot
 import uniffi.hozoor_core.StudentAttendanceRow
 import uniffi.hozoor_core.StudentGradeRow
 import uniffi.hozoor_core.StudentMonthlyEvent
 import java.time.LocalDate
+import java.time.LocalTime
+import java.util.Locale
 
 @Immutable
 data class AttendanceUiState(
@@ -554,6 +552,8 @@ data class AttendanceUiState(
     val activeTab: Int = 0,
     val themeMode: String = "system",
     val dynamicColorEnabled: Boolean = true,
+    val autoScheduleEnabled: Boolean = true,
+    val autoScheduleBanner: String = "",
     val classes: List<ClassGroup> = emptyList(),
     val majors: List<String> = emptyList(),
     val selectedMajor: String = "",
@@ -565,17 +565,22 @@ data class AttendanceUiState(
     val selectedDate: LocalDate = LocalDate.now(),
     val jalaliDate: String = "",
     val selectedPeriod: Period = Period.FIRST,
-    val classTime: String = "08:00",
     val teacherName: String = "",
     val lessonName: String = "",
     val principalPhone: String = "",
     val recipientName: String = "",
     val searchQuery: String = "",
+    val filterOnlyFlagged: Boolean = false,
     val gradebookSearchQuery: String = "",
     val monthlySearchQuery: String = "",
     val isPeriodSaved: Boolean = false,
+    val sessionTopic: String = "",
+    val sessionHomework: String = "",
+    val lastSessionHint: String = "",
     val students: List<StudentAttendanceRow> = emptyList(),
     val summary: PeriodSummary = PeriodSummary(0, 0, 0, 0, 0, 0),
+    val bellTimes: List<BellTimeRange> = emptyList(),
+    val weeklySchedule: List<ScheduleSlot> = emptyList(),
     val gradeCategories: List<GradeCategory> = emptyList(),
     val selectedGradeCategoryId: Long = 0L,
     val classGrades: List<StudentGradeRow> = emptyList(),
@@ -601,25 +606,54 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
 
     init {
         viewModelScope.launch {
-            val initData = withContext(Dispatchers.IO) {
+            val loaded = withContext(Dispatchers.IO) {
                 val map = mapOf(
                     "teacher" to engine.getSetting("teacher_name"),
                     "lesson" to engine.getSetting("lesson_name"),
                     "phone" to engine.getSetting("principal_phone"),
                     "theme" to engine.getSetting("theme_mode").ifBlank { "system" },
-                    "dynamic" to engine.getSetting("dynamic_color").ifBlank { "true" }
+                    "dynamic" to engine.getSetting("dynamic_color").ifBlank { "true" },
+                    "auto_sched" to engine.getSetting("auto_schedule_enabled").ifBlank { "true" }
                 )
-                Triple(map, engine.getGradeCategories(), engine.getSavedContacts())
+                val cats = engine.getGradeCategories()
+                val contacts = engine.getSavedContacts()
+                val bells = engine.getBellTimes()
+                val sched = engine.getWeeklySchedule()
+                val allClasses = engine.getClasses()
+                val autoOn = map["auto_sched"] != "false"
+                val nowIso = LocalDate.now().toString()
+                val nowTime = LocalTime.now()
+                val hhmm = String.format(Locale.US, "%02d:%02d", nowTime.hour, nowTime.minute)
+                val resolved = if (autoOn && allClasses.isNotEmpty()) engine.resolveCurrentSchedule(nowIso, hhmm) else null
+                arrayOf(map, cats, contacts, bells, sched, allClasses, resolved)
             }
-            val (s, cats, contacts) = initData
+            @Suppress("UNCHECKED_CAST")
+            val s = loaded[0] as Map<String, String>
+            @Suppress("UNCHECKED_CAST")
+            val cats = loaded[1] as List<GradeCategory>
+            @Suppress("UNCHECKED_CAST")
+            val contacts = loaded[2] as List<SavedContact>
+            @Suppress("UNCHECKED_CAST")
+            val bells = loaded[3] as List<BellTimeRange>
+            @Suppress("UNCHECKED_CAST")
+            val sched = loaded[4] as List<ScheduleSlot>
+            @Suppress("UNCHECKED_CAST")
+            val allClasses = loaded[5] as List<ClassGroup>
+            val resolved = loaded[6] as? uniffi.hozoor_core.ResolvedSchedule
+
             val ym = engine.getJalaliYearMonth(LocalDate.now().toString())
             _uiState.update {
                 it.copy(
                     teacherName = s["teacher"].orEmpty(),
-                    lessonName = s["lesson"].orEmpty(),
+                    lessonName = if (resolved != null && resolved.matched && resolved.lessonName.isNotBlank()) resolved.lessonName else s["lesson"].orEmpty(),
                     principalPhone = s["phone"].orEmpty(),
                     themeMode = s["theme"] ?: "system",
                     dynamicColorEnabled = s["dynamic"] != "false",
+                    autoScheduleEnabled = s["auto_sched"] != "false",
+                    autoScheduleBanner = if (resolved != null && resolved.matched) resolved.label else "",
+                    selectedPeriod = if (resolved != null && resolved.matched) resolved.period else it.selectedPeriod,
+                    bellTimes = bells,
+                    weeklySchedule = sched,
                     gradeCategories = cats,
                     selectedGradeCategoryId = cats.firstOrNull()?.id ?: 0L,
                     savedContacts = contacts,
@@ -627,7 +661,12 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
                     monthlyMonth = ym.month
                 )
             }
-            refreshClassesAndData()
+            if (resolved != null && resolved.matched) {
+                resolveCategories(allClasses, resolved.major, resolved.grade, resolved.section)
+            } else {
+                resolveCategories(allClasses, "", "", 1)
+            }
+            loadAttendanceSnapshot()
         }
     }
 
@@ -644,6 +683,74 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         showMessage(if (next) "رنگ پویا (Dynamic Color) فعال شد" else "تم استاندارد فعال شد")
     }
 
+    fun toggleAutoSchedule() {
+        val next = !_uiState.value.autoScheduleEnabled
+        _uiState.update { it.copy(autoScheduleEnabled = next, autoScheduleBanner = if (!next) "" else it.autoScheduleBanner) }
+        viewModelScope.launch(Dispatchers.IO) { engine.setSetting("auto_schedule_enabled", next.toString()) }
+    }
+
+    fun applySmartScheduleNow() {
+        viewModelScope.launch {
+            val nowIso = LocalDate.now().toString()
+            val t = LocalTime.now()
+            val hhmm = String.format(Locale.US, "%02d:%02d", t.hour, t.minute)
+            val res = withContext(Dispatchers.IO) { engine.resolveCurrentSchedule(nowIso, hhmm) }
+            if (res.matched) {
+                _uiState.update {
+                    it.copy(
+                        selectedDate = LocalDate.now(),
+                        selectedPeriod = res.period,
+                        lessonName = res.lessonName.ifBlank { it.lessonName },
+                        autoScheduleBanner = res.label
+                    )
+                }
+                resolveCategories(_uiState.value.classes, res.major, res.grade, res.section)
+                loadAttendanceSnapshot()
+                showMessage(res.label)
+            } else {
+                showMessage("برای روز و ساعت فعلی گوشی برنامه‌ای تنظیم نشده است")
+            }
+        }
+    }
+
+    fun setBellTime(period: Period, start: String, end: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { engine.setBellTime(period, start, end) }
+            val bells = withContext(Dispatchers.IO) { engine.getBellTimes() }
+            _uiState.update { it.copy(bellTimes = bells) }
+        }
+    }
+
+    fun setScheduleSlot(weekday: Int, period: Period, cls: ClassGroup, lessonName: String) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { engine.setScheduleSlot(weekday, period, cls.major, cls.grade, cls.section, lessonName) }
+            val sched = withContext(Dispatchers.IO) { engine.getWeeklySchedule() }
+            _uiState.update { it.copy(weeklySchedule = sched) }
+        }
+    }
+
+    fun clearScheduleSlot(weekday: Int, period: Period) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { engine.clearScheduleSlot(weekday, period) }
+            val sched = withContext(Dispatchers.IO) { engine.getWeeklySchedule() }
+            _uiState.update { it.copy(weeklySchedule = sched) }
+        }
+    }
+
+    fun saveSessionNote(topic: String, homework: String) {
+        val st = _uiState.value; val cls = st.selectedClass ?: return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                engine.saveSessionNote(cls.major, cls.grade, cls.section, st.selectedDate.toString(), st.selectedPeriod, topic, homework)
+            }
+            loadAttendanceSnapshot()
+            showMessage("یادداشت جلسه ذخیره شد")
+        }
+    }
+
+    fun toggleFilterOnlyFlagged() { _uiState.update { it.copy(filterOnlyFlagged = !it.filterOnlyFlagged) } }
+    fun dismissAutoBanner() { _uiState.update { it.copy(autoScheduleBanner = "") } }
+
     fun updateTeacherName(v: String) { _uiState.update { it.copy(teacherName = v) }; viewModelScope.launch(Dispatchers.IO) { engine.setSetting("teacher_name", v) } }
     fun updateLessonName(v: String) { _uiState.update { it.copy(lessonName = v) }; viewModelScope.launch(Dispatchers.IO) { engine.setSetting("lesson_name", v) } }
     fun updatePrincipalPhone(v: String) { _uiState.update { it.copy(principalPhone = v) }; viewModelScope.launch(Dispatchers.IO) { engine.setSetting("principal_phone", v) } }
@@ -651,7 +758,6 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         _uiState.update { it.copy(recipientName = name, principalPhone = phone) }
         viewModelScope.launch(Dispatchers.IO) { engine.setSetting("principal_phone", phone) }
     }
-    fun updateClassTime(v: String) { _uiState.update { it.copy(classTime = v) } }
 
     fun switchTab(tab: Int) {
         _uiState.update { it.copy(activeTab = tab) }
@@ -695,12 +801,7 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         _uiState.update { it.copy(classes = all, majors = majors, selectedMajor = major, gradesForSelection = grades, selectedGrade = grade, sectionsForSelection = sections, selectedSection = section, selectedClass = inG.find { c -> c.section == section } ?: inG.firstOrNull()) }
     }
 
-    fun selectPeriod(p: Period) {
-        val t = when (p) { Period.FIRST -> "08:00"; Period.SECOND -> "09:00"; Period.THIRD -> "10:00"; Period.FOURTH -> "11:00" }
-        _uiState.update { it.copy(selectedPeriod = p, classTime = t) }
-        loadAttendanceSnapshot()
-    }
-
+    fun selectPeriod(p: Period) { _uiState.update { it.copy(selectedPeriod = p) }; loadAttendanceSnapshot() }
     fun selectDateIso(iso: String) { runCatching { LocalDate.parse(iso) }.onSuccess { d -> _uiState.update { it.copy(selectedDate = d) }; loadAttendanceSnapshot() } }
     fun shiftDate(days: Long) { _uiState.update { it.copy(selectedDate = it.selectedDate.plusDays(days)) }; loadAttendanceSnapshot() }
     fun getJalaliCalendarGrid(y: Int, m: Int): JalaliMonthGrid = engine.getJalaliMonthGrid(y, m)
@@ -734,7 +835,7 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         val st = _uiState.value
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                engine.setAttendance(studentId, st.selectedDate.toString(), st.selectedPeriod, status, eventTime, note, st.teacherName, st.lessonName, st.classTime)
+                engine.setAttendance(studentId, st.selectedDate.toString(), st.selectedPeriod, status, eventTime, note, st.teacherName, st.lessonName)
             }
             loadAttendanceSnapshot()
         }
@@ -744,7 +845,7 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         val st = _uiState.value; val cls = st.selectedClass ?: return
         viewModelScope.launch {
             val n = withContext(Dispatchers.IO) {
-                engine.markClassStatus(cls.major, cls.grade, cls.section, st.selectedDate.toString(), st.selectedPeriod, AttendanceStatus.PRESENT, false, st.teacherName, st.lessonName, st.classTime)
+                engine.markClassStatus(cls.major, cls.grade, cls.section, st.selectedDate.toString(), st.selectedPeriod, AttendanceStatus.PRESENT, false, st.teacherName, st.lessonName)
             }
             loadAttendanceSnapshot(); showMessage("همه $n دانش‌آموز در حالت حاضر ثبت شدند")
         }
@@ -789,18 +890,14 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         }
     }
 
-    /** خروجی اکسل دفتر نمره: فقط همین عنوان (onlySelectedCategory=true) یا کل عناوین (false) */
     fun exportGradebookExcel(onlySelectedCategory: Boolean, onReady: (String, ByteArray) -> Unit) {
-        val st = _uiState.value
-        val cls = st.selectedClass ?: return
+        val st = _uiState.value; val cls = st.selectedClass ?: return
         val catId = if (onlySelectedCategory) st.selectedGradeCategoryId else 0L
         val catName = st.gradeCategories.find { it.id == st.selectedGradeCategoryId }?.name?.replace(" ", "_") ?: "selected"
         val fileName = if (onlySelectedCategory) "grades_${catName}_${cls.grade}_${cls.section}.xlsx" else "grades_all_${cls.grade}_${cls.section}.xlsx"
         viewModelScope.launch {
-            try {
-                val bytes = withContext(Dispatchers.IO) { engine.exportGradebookXlsx(cls.major, cls.grade, cls.section, catId) }
-                onReady(fileName, bytes)
-            } catch (e: Exception) { showMessage(e.message ?: "خطا در ساخت اکسل نمرات") }
+            try { onReady(fileName, withContext(Dispatchers.IO) { engine.exportGradebookXlsx(cls.major, cls.grade, cls.section, catId) }) }
+            catch (e: Exception) { showMessage(e.message ?: "خطا") }
         }
     }
 
@@ -858,7 +955,9 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
                 val rep = withContext(Dispatchers.IO) { engine.restoreBackupJson(json) }
                 val cats = withContext(Dispatchers.IO) { engine.getGradeCategories() }
                 val contacts = withContext(Dispatchers.IO) { engine.getSavedContacts() }
-                _uiState.update { it.copy(gradeCategories = cats, selectedGradeCategoryId = cats.firstOrNull()?.id ?: 0L, savedContacts = contacts) }
+                val bells = withContext(Dispatchers.IO) { engine.getBellTimes() }
+                val sched = withContext(Dispatchers.IO) { engine.getWeeklySchedule() }
+                _uiState.update { it.copy(gradeCategories = cats, selectedGradeCategoryId = cats.firstOrNull()?.id ?: 0L, savedContacts = contacts, bellTimes = bells, weeklySchedule = sched) }
                 refreshClassesAndData(); showMessage("پشتیبان کامل بازیابی شد (${rep.importedCount} دانش‌آموز)")
             } catch (e: Exception) { _uiState.update { it.copy(isLoading = false) }; showMessage(e.message ?: "پشتیبان نامعتبر است") }
         }
@@ -955,12 +1054,18 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
     private fun loadAttendanceSnapshot() {
         val st = _uiState.value; val cls = st.selectedClass
         if (cls == null) {
-            _uiState.update { it.copy(isLoading = false, students = emptyList(), isPeriodSaved = false, summary = PeriodSummary(0, 0, 0, 0, 0, 0), jalaliDate = engine.formatJalaliDate(st.selectedDate.toString())) }
+            _uiState.update { it.copy(isLoading = false, students = emptyList(), isPeriodSaved = false, sessionTopic = "", sessionHomework = "", lastSessionHint = "", summary = PeriodSummary(0, 0, 0, 0, 0, 0), jalaliDate = engine.formatJalaliDate(st.selectedDate.toString())) }
             return
         }
         viewModelScope.launch {
             val snap = withContext(Dispatchers.IO) { engine.getClassAttendance(cls.major, cls.grade, cls.section, st.selectedDate.toString(), st.selectedPeriod, st.searchQuery) }
-            _uiState.update { it.copy(isLoading = false, jalaliDate = snap.jalaliDate, isPeriodSaved = snap.isPeriodSaved, summary = snap.summary, students = snap.students) }
+            _uiState.update {
+                it.copy(
+                    isLoading = false, jalaliDate = snap.jalaliDate, isPeriodSaved = snap.isPeriodSaved,
+                    sessionTopic = snap.sessionTopic, sessionHomework = snap.sessionHomework, lastSessionHint = snap.lastSessionHint,
+                    summary = snap.summary, students = snap.students
+                )
+            }
         }
     }
 }
@@ -974,7 +1079,7 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8", newline="\n")
         print(f"Created: {rel}")
-    print(f"\nPart 2 (Android Base v5.2) done: {len(FILES)} files.")
+    print(f"\nPart 2 (Android Base v6.0) done: {len(FILES)} files.")
 
 
 if __name__ == "__main__":

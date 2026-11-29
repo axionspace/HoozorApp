@@ -65,40 +65,24 @@ import java.util.Locale
 
 @Composable
 fun MonthlyReportContent(
-    majors: List<String>, selectedMajor: String,
-    grades: List<String>, selectedGrade: String,
+    majors: List<String>, selectedMajor: String, grades: List<String>, selectedGrade: String,
     sections: List<Int>, selectedSection: Int,
     onSelectMajor: (String) -> Unit, onSelectGrade: (String) -> Unit, onSelectSection: (Int) -> Unit,
-    analytics: ClassAnalytics?,
-    report: MonthlyClassReport?,
-    searchQuery: String,
-    onSearchChange: (String) -> Unit,
-    sortByAbsence: Boolean,
-    onShiftMonth: (Int) -> Unit,
-    onToggleSort: () -> Unit,
-    onInspectStudent: (MonthlyStudentStat) -> Unit,
-    inspectingStudent: MonthlyStudentStat?,
-    inspectingEvents: List<StudentMonthlyEvent>,
-    onDismissInspect: () -> Unit,
-    onExportExcel: () -> Unit,
-    onExportCsv: () -> Unit,
-    onRequestDeleteClass: () -> Unit,
+    analytics: ClassAnalytics?, report: MonthlyClassReport?, searchQuery: String, onSearchChange: (String) -> Unit,
+    sortByAbsence: Boolean, onShiftMonth: (Int) -> Unit, onToggleSort: () -> Unit,
+    onInspectStudent: (MonthlyStudentStat) -> Unit, inspectingStudent: MonthlyStudentStat?, inspectingEvents: List<StudentMonthlyEvent>,
+    onDismissInspect: () -> Unit, onExportExcel: () -> Unit, onExportCsv: () -> Unit, onRequestDeleteClass: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val students = remember(report, sortByAbsence, searchQuery) {
         val base = report?.students.orEmpty()
         val q = FileShareHelper.normalizePersianSearch(searchQuery)
-        val searched = if (q.isEmpty()) base else base.filter { s ->
-            FileShareHelper.normalizePersianSearch("${s.firstName} ${s.lastName} ${s.fatherName} ${s.nationalId}").contains(q)
-        }
+        val searched = if (q.isEmpty()) base else base.filter { s -> FileShareHelper.normalizePersianSearch("${s.firstName} ${s.lastName} ${s.fatherName} ${s.nationalId}").contains(q) }
         if (sortByAbsence) searched.sortedByDescending { it.absentPeriods + it.leftClassPeriods } else searched
     }
 
     LazyColumn(modifier = modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 36.dp, top = 2.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        item(key = "m_cat") {
-            ClassCategorySelector(majors, selectedMajor, grades, selectedGrade, sections, selectedSection, onSelectMajor, onSelectGrade, onSelectSection)
-        }
-
+        item(key = "m_cat") { ClassCategorySelector(majors, selectedMajor, grades, selectedGrade, sections, selectedSection, onSelectMajor, onSelectGrade, onSelectSection) }
         if (analytics != null) {
             item(key = "m_analytics") {
                 Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
@@ -120,7 +104,6 @@ fun MonthlyReportContent(
                 }
             }
         }
-
         item(key = "m_hdr") {
             Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                 Column(modifier = Modifier.padding(14.dp)) {
@@ -147,33 +130,17 @@ fun MonthlyReportContent(
                 }
             }
         }
-
         item(key = "m_search") {
-            OutlinedTextField(
-                value = searchQuery, onValueChange = onSearchChange,
-                placeholder = { Text("جستجوی دانش‌آموز در گزارش ماهانه...") },
-                leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                trailingIcon = { if (searchQuery.isNotEmpty()) IconButton(onClick = { onSearchChange("") }) { Icon(Icons.Rounded.Close, "پاک کردن") } },
-                singleLine = true, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            )
+            OutlinedTextField(value = searchQuery, onValueChange = onSearchChange, placeholder = { Text("جستجوی دانش‌آموز در گزارش ماهانه...") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, trailingIcon = { if (searchQuery.isNotEmpty()) IconButton(onClick = { onSearchChange("") }) { Icon(Icons.Rounded.Close, "پاک کردن") } }, singleLine = true, shape = RoundedCornerShape(22.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp))
         }
-
-        itemsIndexed(students, key = { _, s -> s.studentId }) { idx, stat ->
-            MonthlyStudentCard(index = idx + 1, stat = stat, onClick = { onInspectStudent(stat) })
-        }
-
+        itemsIndexed(students, key = { _, s -> s.studentId }) { idx, stat -> MonthlyStudentCard(idx + 1, stat) { onInspectStudent(stat) } }
         item(key = "m_del") {
-            OutlinedButton(
-                onClick = onRequestDeleteClass,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            ) { Icon(Icons.Rounded.DeleteSweep, null); Spacer(Modifier.width(6.dp)); Text("حذف کامل این کلاس و سوابقش") }
+            OutlinedButton(onClick = onRequestDeleteClass, colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Icon(Icons.Rounded.DeleteSweep, null); Spacer(Modifier.width(6.dp)); Text("حذف کامل این کلاس و سوابقش")
+            }
         }
     }
-
-    if (inspectingStudent != null) {
-        StudentMonthlyDetailsDialog(inspectingStudent, report?.monthLabel.orEmpty(), inspectingEvents, onDismissInspect)
-    }
+    if (inspectingStudent != null) StudentMonthlyDetailsDialog(inspectingStudent, report?.monthLabel.orEmpty(), inspectingEvents, onDismissInspect)
 }
 
 @Composable
@@ -182,14 +149,12 @@ private fun StudentMonthlyDetailsDialog(student: MonthlyStudentStat, monthLabel:
         Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 8.dp) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("${student.firstName} ${student.lastName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                         Text("تاریخچه غیبت‌ها و تأخیرها در $monthLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                 }
-
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                         MonthlyKpi("غایب", toPersianDigits(student.absentPeriods.toString()), StatusColors.Absent)
@@ -198,12 +163,10 @@ private fun StudentMonthlyDetailsDialog(student: MonthlyStudentStat, monthLabel:
                         MonthlyKpi("خروج", toPersianDigits(student.leftClassPeriods.toString()), StatusColors.LeftClass)
                     }
                 }
-
                 if (events.isEmpty()) {
                     Surface(shape = RoundedCornerShape(16.dp), color = StatusColors.Present.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.CheckCircle, null, tint = StatusColors.Present)
-                            Spacer(Modifier.width(8.dp))
+                            Icon(Icons.Rounded.CheckCircle, null, tint = StatusColors.Present); Spacer(Modifier.width(8.dp))
                             Text("در $monthLabel هیچ غیبت، تأخیر یا خروجی برای این دانش‌آموز ثبت نشده است.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
                         }
                     }
@@ -233,7 +196,6 @@ private fun StudentMonthlyDetailsDialog(student: MonthlyStudentStat, monthLabel:
                         }
                     }
                 }
-
                 Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("بستن") }
             }
         }
@@ -245,21 +207,13 @@ private fun TopRankingBox(title: String, items: List<TopStudentCount>, accent: C
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = accent)
         if (items.isEmpty()) Text("موردی نیست.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else items.forEachIndexed { i, r ->
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("${toPersianDigits((i + 1).toString())}. ${r.fullName}", style = MaterialTheme.typography.bodyMedium)
-                Text("${toPersianDigits(r.count.toString())} مورد", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = accent)
-            }
-        }
+        else items.forEachIndexed { i, r -> Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("${toPersianDigits((i + 1).toString())}. ${r.fullName}", style = MaterialTheme.typography.bodyMedium); Text("${toPersianDigits(r.count.toString())} مورد", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = accent) } }
     }
 }
 
 @Composable
 private fun MonthlyKpi(title: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = color); Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable
@@ -271,12 +225,9 @@ private fun MonthlyStudentCard(index: Int, stat: MonthlyStudentStat, onClick: ()
             Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("${toPersianDigits(index.toString())}. ${stat.firstName} ${stat.lastName}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Text("${toPersianDigits(String.format(Locale.US, "%.1f", stat.attendancePercent))}٪", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = bc)
-                Spacer(Modifier.width(4.dp))
-                Icon(Icons.Rounded.ChevronLeft, "مشاهده تاریخ‌ها", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(4.dp)); Icon(Icons.Rounded.ChevronLeft, "مشاهده تاریخ‌ها", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
             }
-            Spacer(Modifier.height(6.dp))
-            LinearProgressIndicator(progress = { pct }, color = bc, modifier = Modifier.fillMaxWidth().height(6.dp))
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp)); LinearProgressIndicator(progress = { pct }, color = bc, modifier = Modifier.fillMaxWidth().height(6.dp)); Spacer(Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("حاضر:${toPersianDigits(stat.presentPeriods.toString())}", style = MaterialTheme.typography.labelSmall, color = StatusColors.Present)
                 Text("غایب:${toPersianDigits(stat.absentPeriods.toString())}", style = MaterialTheme.typography.labelSmall, color = StatusColors.Absent)

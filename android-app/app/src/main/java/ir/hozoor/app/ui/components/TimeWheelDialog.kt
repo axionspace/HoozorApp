@@ -83,19 +83,9 @@ private val LATE_PRESET_MINUTES = listOf(5, 10, 15, 20, 30)
 private val LATE_REASONS = listOf("ترافیک / سرویس", "خواب ماندن", "هماهنگ با دفتر", "تأخیر غیرموجه")
 private val EXIT_REASONS = listOf("برنگشت", "با اجازه", "دفتر / معاون", "بهداشت / آبخوری")
 
-/**
- * دیالوگ انتخاب زمان بدون هیچ لگ در ورود دستی:
- * چرخ اسکرول و کادر تایپ دستی داخل یک قاب با ارتفاع ثابت (194dp) با Crossfade سبک جایگزین هم می‌شوند
- * تا اندازه پنجره Dialog هیچ‌گاه تغییر نکند و روی گوشی‌های ضعیف هم کاملاً ۶۰ فریم و روان بماند.
- */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TimeWheelDialog(
-    student: StudentAttendanceRow,
-    targetStatus: AttendanceStatus,
-    onConfirm: (value: String, reason: String) -> Unit,
-    onDismiss: () -> Unit
-) {
+fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatus, onConfirm: (String, String) -> Unit, onDismiss: () -> Unit) {
     val isLate = targetStatus == AttendanceStatus.LATE
     val accent = if (isLate) StatusColors.Late else StatusColors.LeftClass
     val onAccent = if (isLate) StatusColors.OnLate else StatusColors.OnLeftClass
@@ -105,13 +95,10 @@ fun TimeWheelDialog(
 
     val scope = rememberCoroutineScope()
     val now = remember { LocalTime.now() }
-
     val normSaved = remember(student.eventTime) { FileShareHelper.normalizePersianSearch(student.eventTime) }
 
     val initLateMinutes = remember(normSaved, targetStatus) {
-        if (isLate && student.currentStatus == AttendanceStatus.LATE) {
-            normSaved.filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 120) ?: 10
-        } else 10
+        if (isLate && student.currentStatus == AttendanceStatus.LATE) normSaved.filter { it.isDigit() }.toIntOrNull()?.coerceIn(1, 120) ?: 10 else 10
     }
     var selectedLateMin by remember { mutableIntStateOf(initLateMinutes) }
     val lateWheelState = rememberLazyListState(initialFirstVisibleItemIndex = (initLateMinutes - 1).coerceIn(0, 119))
@@ -119,9 +106,7 @@ fun TimeWheelDialog(
     val initClock = remember(normSaved, targetStatus) {
         val useSaved = !isLate && student.currentStatus == AttendanceStatus.LEFT_CLASS && normSaved.contains(":")
         val sp = if (useSaved) normSaved.split(":") else emptyList()
-        val h = sp.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: now.hour
-        val m = sp.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: now.minute
-        h to m
+        (sp.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 23) ?: now.hour) to (sp.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 59) ?: now.minute)
     }
     var selectedHour by remember { mutableIntStateOf(initClock.first) }
     var selectedMinute by remember { mutableIntStateOf(initClock.second) }
@@ -143,9 +128,7 @@ fun TimeWheelDialog(
             Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                     Surface(shape = CircleShape, color = accent.copy(alpha = 0.18f), modifier = Modifier.size(42.dp)) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(if (isLate) Icons.Rounded.Schedule else Icons.Rounded.DirectionsRun, null, tint = accent, modifier = Modifier.size(22.dp))
-                        }
+                        Box(contentAlignment = Alignment.Center) { Icon(if (isLate) Icons.Rounded.Schedule else Icons.Rounded.DirectionsRun, null, tint = accent, modifier = Modifier.size(22.dp)) }
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
@@ -155,27 +138,16 @@ fun TimeWheelDialog(
                     if (!isLate) {
                         TextButton(
                             onClick = {
-                                val cur = LocalTime.now()
-                                selectedHour = cur.hour
-                                selectedMinute = cur.minute
-                                showManualInput = false
-                                scope.launch {
-                                    hourState.animateScrollToItem(cur.hour)
-                                    minState.animateScrollToItem(cur.minute)
-                                }
+                                val cur = LocalTime.now(); selectedHour = cur.hour; selectedMinute = cur.minute; showManualInput = false
+                                scope.launch { hourState.animateScrollToItem(cur.hour); minState.animateScrollToItem(cur.minute) }
                             },
                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) {
-                            Icon(Icons.Rounded.MyLocation, null, modifier = Modifier.size(14.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text("الان", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                        }
+                        ) { Icon(Icons.Rounded.MyLocation, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(3.dp)); Text("الان", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
                     }
                 }
 
                 Spacer(Modifier.height(10.dp))
 
-                // عدد بزرگ بالا: لمس = جابه‌جایی فوری و بدون لگ به حالت تایپ دستی
                 Surface(
                     onClick = {
                         manualMinText = selectedLateMin.toString()
@@ -183,142 +155,58 @@ fun TimeWheelDialog(
                         manualClockMinText = String.format(Locale.US, "%02d", selectedMinute)
                         showManualInput = !showManualInput
                     },
-                    shape = RoundedCornerShape(20.dp),
-                    color = accent.copy(alpha = 0.15f),
-                    border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f))
+                    shape = RoundedCornerShape(20.dp), color = accent.copy(alpha = 0.15f), border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f))
                 ) {
                     Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.AccessTimeFilled, null, tint = accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = if (isLate) "${toPersianDigits(selectedLateMin.toString())} دقیقه تأخیر" else toPersianDigits(formattedClock),
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Text(if (isLate) "${toPersianDigits(selectedLateMin.toString())} دقیقه تأخیر" else toPersianDigits(formattedClock), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.width(8.dp))
                         Icon(Icons.Rounded.Edit, "ورود دستی", tint = accent, modifier = Modifier.size(16.dp))
                     }
                 }
-                Text(
-                    text = if (showManualInput) "عدد دلخواه را بنویسید و «اعمال» را بزنید" else "برای وارد کردن دستی، روی عدد بالا بزنید",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 3.dp)
-                )
+                Text(if (showManualInput) "عدد دلخواه را بنویسید و «اعمال» را بزنید" else "برای وارد کردن دستی، روی عدد بالا بزنید", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
 
                 Spacer(Modifier.height(10.dp))
 
-                // قاب ارتفاع ثابت (194dp): جلوگیری کامل از تغییر اندازه پنجره Dialog و حذف ۱۰۰٪ لگ انیمیشن
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = wheelBg,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    modifier = Modifier.fillMaxWidth().height(194.dp)
-                ) {
-                    Crossfade(
-                        targetState = showManualInput,
-                        animationSpec = tween(durationMillis = 140),
-                        label = "wheelManualCrossfade"
-                    ) { manual ->
+                Surface(shape = RoundedCornerShape(24.dp), color = wheelBg, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().height(194.dp)) {
+                    Crossfade(targetState = showManualInput, animationSpec = tween(140), label = "wmCross") { manual ->
                         if (manual) {
-                            // پنل ورود دستی (در همان ارتفاع ثابت بدون هیچ لرزش)
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(16.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
+                            Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                                 if (isLate) {
-                                    OutlinedTextField(
-                                        value = manualMinText,
-                                        onValueChange = { manualMinText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(3) },
-                                        label = { Text("مدت تأخیر به دقیقه (۱ تا ۱۲۰)") },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        shape = RoundedCornerShape(16.dp),
-                                        modifier = Modifier.fillMaxWidth()
-                                    )
+                                    OutlinedTextField(value = manualMinText, onValueChange = { manualMinText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(3) }, label = { Text("مدت تأخیر به دقیقه (۱ تا ۱۲۰)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
                                     Spacer(Modifier.height(12.dp))
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedButton(onClick = { showManualInput = false }, modifier = Modifier.weight(1f)) { Text("چرخ اسکرول") }
-                                        FilledTonalButton(
-                                            onClick = {
-                                                val m = manualMinText.toIntOrNull()?.coerceIn(1, 120) ?: selectedLateMin
-                                                selectedLateMin = m
-                                                showManualInput = false
-                                                scope.launch { lateWheelState.scrollToItem((m - 1).coerceIn(0, 119)) }
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text("اعمال", fontWeight = FontWeight.Bold) }
+                                        FilledTonalButton(onClick = { val m = manualMinText.toIntOrNull()?.coerceIn(1, 120) ?: selectedLateMin; selectedLateMin = m; showManualInput = false; scope.launch { lateWheelState.scrollToItem((m - 1).coerceIn(0, 119)) } }, modifier = Modifier.weight(1f)) { Text("اعمال", fontWeight = FontWeight.Bold) }
                                     }
                                 } else {
                                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedTextField(
-                                                value = manualHourText,
-                                                onValueChange = { manualHourText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(2) },
-                                                label = { Text("ساعت (۰-۲۳)") }, singleLine = true,
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)
-                                            )
+                                            OutlinedTextField(value = manualHourText, onValueChange = { manualHourText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(2) }, label = { Text("ساعت (۰-۲۳)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f))
                                             Text(":", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.ExtraBold, color = accent)
-                                            OutlinedTextField(
-                                                value = manualClockMinText,
-                                                onValueChange = { manualClockMinText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(2) },
-                                                label = { Text("دقیقه (۰-۵۹)") }, singleLine = true,
-                                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                                shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f)
-                                            )
+                                            OutlinedTextField(value = manualClockMinText, onValueChange = { manualClockMinText = FileShareHelper.normalizePersianSearch(it).filter { c -> c.isDigit() }.take(2) }, label = { Text("دقیقه (۰-۵۹)") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f))
                                         }
                                     }
                                     Spacer(Modifier.height(12.dp))
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         OutlinedButton(onClick = { showManualInput = false }, modifier = Modifier.weight(1f)) { Text("چرخ اسکرول") }
-                                        FilledTonalButton(
-                                            onClick = {
-                                                val h = manualHourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour
-                                                val m = manualClockMinText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute
-                                                selectedHour = h; selectedMinute = m; showManualInput = false
-                                                scope.launch { hourState.scrollToItem(h); minState.scrollToItem(m) }
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        ) { Text("اعمال", fontWeight = FontWeight.Bold) }
+                                        FilledTonalButton(onClick = { val h = manualHourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour; val m = manualClockMinText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute; selectedHour = h; selectedMinute = m; showManualInput = false; scope.launch { hourState.scrollToItem(h); minState.scrollToItem(m) } }, modifier = Modifier.weight(1f)) { Text("اعمال", fontWeight = FontWeight.Bold) }
                                     }
                                 }
                             }
                         } else if (isLate) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
+                            Column(modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     LATE_PRESET_MINUTES.forEach { preset ->
-                                        FilterChip(
-                                            selected = selectedLateMin == preset,
-                                            onClick = {
-                                                selectedLateMin = preset
-                                                scope.launch { lateWheelState.animateScrollToItem(preset - 1) }
-                                            },
-                                            label = { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) },
-                                            modifier = Modifier.weight(1f)
-                                        )
+                                        FilterChip(selected = selectedLateMin == preset, onClick = { selectedLateMin = preset; scope.launch { lateWheelState.animateScrollToItem(preset - 1) } }, label = { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }, modifier = Modifier.weight(1f))
                                     }
                                 }
                                 Spacer(Modifier.height(4.dp))
-                                ExpressiveWheelColumn(
-                                    count = 120, startFrom = 1, listState = lateWheelState, itemH = itemH, wheelWidth = 156.dp,
-                                    accent = accent, fadeBg = wheelBg,
-                                    formatValue = { "${toPersianDigits(it.toString())} دقیقه" },
-                                    onValueChange = { selectedLateMin = it }
-                                )
+                                ExpressiveWheelColumn(120, 1, lateWheelState, itemH, 156.dp, accent, wheelBg, { "${toPersianDigits(it.toString())} دقیقه" }) { selectedLateMin = it }
                             }
                         } else {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(vertical = 10.dp, horizontal = 12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
+                            Column(modifier = Modifier.fillMaxSize().padding(vertical = 10.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                                         Text("ساعت", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(90.dp))
@@ -326,11 +214,7 @@ fun TimeWheelDialog(
                                         Text("دقیقه", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.width(90.dp))
                                     }
                                     Spacer(Modifier.height(6.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().height(itemH * 3),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.Center
-                                    ) {
+                                    Row(modifier = Modifier.fillMaxWidth().height(itemH * 3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                         ExpressiveWheelColumn(24, 0, hourState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format(Locale.US, "%02d", it)) }) { selectedHour = it }
                                         Box(modifier = Modifier.width(28.dp).height(itemH * 3), contentAlignment = Alignment.Center) {
                                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -347,42 +231,23 @@ fun TimeWheelDialog(
                 }
 
                 Spacer(Modifier.height(10.dp))
-
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                    reasons.forEach { r ->
-                        FilterChip(selected = note == r, onClick = { note = if (note == r) "" else r }, label = { Text(r, style = MaterialTheme.typography.labelSmall) })
-                    }
+                    reasons.forEach { r -> FilterChip(selected = note == r, onClick = { note = if (note == r) "" else r }, label = { Text(r, style = MaterialTheme.typography.labelSmall) }) }
                 }
-
                 Spacer(Modifier.height(4.dp))
                 OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("علت یا توضیح (اختیاری)") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-
                 Spacer(Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(0.85f)) { Text("لغو") }
                     Button(
                         onClick = {
-                            val outVal = if (isLate) {
-                                val m = if (showManualInput) manualMinText.toIntOrNull()?.coerceIn(1, 120) ?: selectedLateMin else selectedLateMin
-                                m.toString()
-                            } else {
-                                if (showManualInput) {
-                                    val h = manualHourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour
-                                    val m = manualClockMinText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute
-                                    String.format(Locale.US, "%02d:%02d", h, m)
-                                } else formattedClock
-                            }
-                            onConfirm(outVal, note)
-                            onDismiss()
+                            val outVal = if (isLate) (if (showManualInput) manualMinText.toIntOrNull()?.coerceIn(1, 120) ?: selectedLateMin else selectedLateMin).toString()
+                            else if (showManualInput) String.format(Locale.US, "%02d:%02d", manualHourText.toIntOrNull()?.coerceIn(0, 23) ?: selectedHour, manualClockMinText.toIntOrNull()?.coerceIn(0, 59) ?: selectedMinute) else formattedClock
+                            onConfirm(outVal, note); onDismiss()
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
                         modifier = Modifier.weight(1.45f)
-                    ) {
-                        Text(
-                            text = if (isLate) "ثبت ${toPersianDigits(selectedLateMin.toString())} دقیقه تأخیر" else "ثبت خروج ${toPersianDigits(formattedClock)}",
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
+                    ) { Text(if (isLate) "ثبت ${toPersianDigits(selectedLateMin.toString())} دقیقه تأخیر" else "ثبت خروج ${toPersianDigits(formattedClock)}", fontWeight = FontWeight.ExtraBold) }
                 }
             }
         }
@@ -390,29 +255,15 @@ fun TimeWheelDialog(
 }
 
 @Composable
-private fun ExpressiveWheelColumn(
-    count: Int, startFrom: Int, listState: LazyListState, itemH: Dp, wheelWidth: Dp,
-    accent: Color, fadeBg: Color, formatValue: (Int) -> String, onValueChange: (Int) -> Unit
-) {
+private fun ExpressiveWheelColumn(count: Int, startFrom: Int, listState: LazyListState, itemH: Dp, wheelWidth: Dp, accent: Color, fadeBg: Color, formatValue: (Int) -> String, onValueChange: (Int) -> Unit) {
     val halfPx = with(LocalDensity.current) { (itemH / 2).roundToPx() }
     val fling = rememberSnapFlingBehavior(lazyListState = listState)
     val haptic = LocalHapticFeedback.current
-
-    val currentIdx by remember {
-        derivedStateOf {
-            val boost = if (listState.firstVisibleItemScrollOffset >= halfPx) 1 else 0
-            (listState.firstVisibleItemIndex + boost).coerceIn(0, count - 1)
-        }
-    }
-
-    LaunchedEffect(currentIdx) {
-        onValueChange(startFrom + currentIdx)
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-    }
+    val currentIdx by remember { derivedStateOf { (listState.firstVisibleItemIndex + if (listState.firstVisibleItemScrollOffset >= halfPx) 1 else 0).coerceIn(0, count - 1) } }
+    LaunchedEffect(currentIdx) { onValueChange(startFrom + currentIdx); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
 
     Box(modifier = Modifier.width(wheelWidth).height(itemH * 3), contentAlignment = Alignment.Center) {
         Surface(shape = RoundedCornerShape(16.dp), color = accent.copy(alpha = 0.16f), border = BorderStroke(1.8.dp, accent), modifier = Modifier.fillMaxWidth().height(itemH)) {}
-
         LazyColumn(state = listState, flingBehavior = fling, modifier = Modifier.fillMaxWidth().height(itemH * 3)) {
             item { Spacer(Modifier.height(itemH)) }
             items(count) { idx ->
@@ -425,7 +276,6 @@ private fun ExpressiveWheelColumn(
             }
             item { Spacer(Modifier.height(itemH)) }
         }
-
         Box(modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().height(34.dp).background(Brush.verticalGradient(listOf(fadeBg, Color.Transparent))))
         Box(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(34.dp).background(Brush.verticalGradient(listOf(Color.Transparent, fadeBg))))
     }

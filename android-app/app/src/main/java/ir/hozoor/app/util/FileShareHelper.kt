@@ -38,9 +38,7 @@ object FileShareHelper {
     }
 
     fun createPickPhoneContactIntent(context: Context): Intent {
-        val intent = Intent(Intent.ACTION_PICK).apply {
-            type = ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE
-        }
+        val intent = Intent(Intent.ACTION_PICK).apply { type = ContactsContract.CommonDataKinds.Phone.CONTENT_TYPE }
         val pm = context.packageManager
         val resolved = runCatching { pm.queryIntentActivities(intent, 0) }.getOrDefault(emptyList())
         val safeList = resolved.filter { info ->
@@ -81,11 +79,9 @@ object FileShareHelper {
             context.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) {
                     val name = listOf("display_name", "display_name_primary", "name")
-                        .firstNotNullOfOrNull { col -> c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) } }
-                        .orEmpty()
+                        .firstNotNullOfOrNull { col -> c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) } }.orEmpty()
                     val rawNum = listOf("data1", "number", "phone")
-                        .firstNotNullOfOrNull { col -> c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) } }
-                        .orEmpty()
+                        .firstNotNullOfOrNull { col -> c.getColumnIndex(col).takeIf { it >= 0 }?.let { c.getString(it) } }.orEmpty()
                     cleanIranPhone(rawNum)?.let { cleaned -> name.ifBlank { "مخاطب" } to cleaned }
                 } else null
             }

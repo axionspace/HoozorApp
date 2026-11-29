@@ -5,10 +5,11 @@ mod persian;
 mod reports;
 
 pub use models::{
-    AttendanceStatus, BackupStats, ClassAnalytics, ClassAttendanceSnapshot, ClassGroup, CoreError,
-    GradeCategory, ImportReport, JalaliDayCell, JalaliMonthGrid, JalaliYearMonth,
-    MonthlyClassReport, MonthlyStudentStat, Period, PeriodSummary, PrincipalReportBundle,
-    SavedContact, StudentAttendanceRow, StudentGradeRow, StudentMonthlyEvent, TopStudentCount,
+    AttendanceStatus, BackupStats, BellTimeRange, ClassAnalytics, ClassAttendanceSnapshot,
+    ClassGroup, CoreError, GradeCategory, ImportReport, JalaliDayCell, JalaliMonthGrid,
+    JalaliYearMonth, MonthlyClassReport, MonthlyStudentStat, Period, PeriodSummary,
+    PrincipalReportBundle, ResolvedSchedule, SavedContact, ScheduleSlot, StudentAttendanceRow,
+    StudentGradeRow, StudentMonthlyEvent, TopStudentCount,
 };
 
 use rusqlite::Connection;
@@ -41,14 +42,49 @@ impl AttendanceEngine {
         db::get_class_attendance(&*c, &major, &grade, section, &date_iso, period, &search_query)
     }
 
-    pub fn set_attendance(&self, student_id: i64, date_iso: String, period: Period, status: AttendanceStatus, event_time: String, note: String, teacher_name: String, lesson_name: String, class_time: String) -> Result<(), CoreError> {
-        let mut c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
-        db::set_attendance(&mut *c, student_id, &date_iso, period, status, &event_time, &note, &teacher_name, &lesson_name, &class_time)
+    pub fn save_session_note(&self, major: String, grade: String, section: i32, date_iso: String, period: Period, topic: String, homework: String) -> Result<(), CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::save_session_note(&*c, &major, &grade, section, &date_iso, period, &topic, &homework)
     }
 
-    pub fn mark_class_status(&self, major: String, grade: String, section: i32, date_iso: String, period: Period, status: AttendanceStatus, only_unmarked: bool, teacher_name: String, lesson_name: String, class_time: String) -> Result<i32, CoreError> {
+    pub fn get_bell_times(&self) -> Result<Vec<BellTimeRange>, CoreError> {
         let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
-        db::mark_class_status(&*c, &major, &grade, section, &date_iso, period, status, only_unmarked, &teacher_name, &lesson_name, &class_time)
+        db::get_bell_times(&*c)
+    }
+
+    pub fn set_bell_time(&self, period: Period, start_time: String, end_time: String) -> Result<(), CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::set_bell_time(&*c, period, &start_time, &end_time)
+    }
+
+    pub fn get_weekly_schedule(&self) -> Result<Vec<ScheduleSlot>, CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::get_weekly_schedule(&*c)
+    }
+
+    pub fn set_schedule_slot(&self, weekday: i32, period: Period, major: String, grade: String, section: i32, lesson_name: String) -> Result<(), CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::set_schedule_slot(&*c, weekday, period, &major, &grade, section, &lesson_name)
+    }
+
+    pub fn clear_schedule_slot(&self, weekday: i32, period: Period) -> Result<(), CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::clear_schedule_slot(&*c, weekday, period)
+    }
+
+    pub fn resolve_current_schedule(&self, date_iso: String, current_hhmm: String) -> Result<ResolvedSchedule, CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::resolve_current_schedule(&*c, &date_iso, &current_hhmm)
+    }
+
+    pub fn set_attendance(&self, student_id: i64, date_iso: String, period: Period, status: AttendanceStatus, event_time: String, note: String, teacher_name: String, lesson_name: String) -> Result<(), CoreError> {
+        let mut c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::set_attendance(&mut *c, student_id, &date_iso, period, status, &event_time, &note, &teacher_name, &lesson_name)
+    }
+
+    pub fn mark_class_status(&self, major: String, grade: String, section: i32, date_iso: String, period: Period, status: AttendanceStatus, only_unmarked: bool, teacher_name: String, lesson_name: String) -> Result<i32, CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::mark_class_status(&*c, &major, &grade, section, &date_iso, period, status, only_unmarked, &teacher_name, &lesson_name)
     }
 
     pub fn copy_from_previous_period(&self, major: String, grade: String, section: i32, date_iso: String, target_period: Period) -> Result<i32, CoreError> {
@@ -214,26 +250,33 @@ impl AttendanceEngine {
 mod tests {
     use super::*;
     const SAMPLE: &str = "ردیف,نام مدرسه,رشته,پایه,شعبه,نام,نام خانوادگی,نام پدر,کد ملی,شماره موبایل\n\
-1,نمونه,الکتروتکنیک,دهم,1,علی,رضایی,حسن,4700153423,9170327544\n\
-2,نمونه,الکتروتکنیک,دهم,1,مهدی,کریمی,سعید,4700153429,9170327549\n";
+1,نمونه,الکتروتکنیک,دوازدهم,1,علی,رضایی,حسن,4700153423,9170327544\n";
 
     #[test]
-    fn test_v52_no_present_count_and_single_vs_all_gradebook_xlsx() {
+    fn test_v6_session_notes_and_smart_weekly_schedule() {
         let e = AttendanceEngine::new(":memory:".into()).unwrap();
         e.import_file_bytes("s.csv".into(), SAMPLE.as_bytes().to_vec(), true).unwrap();
-        let snap = e.get_class_attendance("الکتروتکنیک".into(), "دهم".into(), 1, "2025-11-26".into(), Period::First, "".into()).unwrap();
-        let sid = snap.students[0].student_id;
 
-        e.set_attendance(sid, "2025-11-26".into(), Period::First, AttendanceStatus::Absent, "".into(), "".into(), "دبیر".into(), "برق".into(), "08:00".into()).unwrap();
-        let rep = e.generate_principal_report("الکتروتکنیک".into(), "دهم".into(), 1, "2025-11-26".into(), false, "دبیر".into()).unwrap();
-        assert!(!rep.full_text.contains("حاضر"));
-        assert!(!rep.sms_text.contains("حاضر"));
-        assert!(rep.sms_text.contains("علی رضایی(غایب)"));
+        // یادداشت جلسه قبل و یادآور آن در جلسه بعدی
+        e.save_session_note("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-22".into(), Period::First, "تا صفحه ۴۸".into(), "تمرین فصل ۲".into()).unwrap();
+        let next_snap = e.get_class_attendance("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-29".into(), Period::Second, "".into()).unwrap();
+        assert!(next_snap.last_session_hint.contains("تا صفحه ۴۸"));
+        assert!(next_snap.last_session_hint.contains("تمرین فصل ۲"));
 
-        let cats = e.get_grade_categories().unwrap();
-        let one_xlsx = e.export_gradebook_xlsx("الکتروتکنیک".into(), "دهم".into(), 1, cats[0].id).unwrap();
-        let all_xlsx = e.export_gradebook_xlsx("الکتروتکنیک".into(), "دهم".into(), 1, 0).unwrap();
-        assert!(one_xlsx.starts_with(b"PK\x03\x04"));
-        assert!(all_xlsx.starts_with(b"PK\x03\x04"));
+        // برنامه هفتگی هوشمند: یکشنبه (weekday=1) زنگ دوم (09:00..10:30)
+        // تاریخ 2026-11-29 یکشنبه است!
+        e.set_schedule_slot(1, Period::Second, "الکتروتکنیک".into(), "دوازدهم".into(), 1, "مدار".into()).unwrap();
+        let res = e.resolve_current_schedule("2026-11-29".into(), "09:15".into()).unwrap();
+        assert!(res.matched);
+        assert_eq!(res.period, Period::Second);
+        assert_eq!(res.major, "الکتروتکنیک");
+        assert_eq!(res.lesson_name, "مدار");
+
+        // پشتیبان‌گیری و بازیابی یادداشت‌ها و برنامه هفتگی
+        let bk = e.export_backup_json().unwrap();
+        let e2 = AttendanceEngine::new(":memory:".into()).unwrap();
+        e2.restore_backup_json(bk).unwrap();
+        assert_eq!(e2.get_weekly_schedule().unwrap().len(), 1);
+        assert_eq!(e2.get_backup_stats().unwrap().notes_count, 1);
     }
 }

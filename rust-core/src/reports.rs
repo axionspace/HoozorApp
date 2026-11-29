@@ -27,13 +27,7 @@ fn build_multi_section_map(all: &[ClassGroup]) -> HashMap<(String, String), bool
 fn late_suffix(val: &str, note: &str) -> String {
     let clean = val.trim();
     let t = to_persian_digits(clean);
-    let base = if t.is_empty() {
-        "تأخیر".to_string()
-    } else if clean.contains(':') {
-        format!("تأخیر ساعت {t}")
-    } else {
-        format!("تأخیر {t} دقیقه")
-    };
+    let base = if t.is_empty() { "تأخیر".to_string() } else if clean.contains(':') { format!("تأخیر ساعت {t}") } else { format!("تأخیر {t} دقیقه") };
     if note.trim().is_empty() { base } else { format!("{base} - {}", note.trim()) }
 }
 
@@ -90,7 +84,6 @@ pub fn generate_period_group_message(conn: &Connection, major: &str, grade: &str
     Ok(msg)
 }
 
-/// گزارش مدیر (بدون نمایش تعداد حاضرین — فقط اسامی غایبین، تأخیری‌ها، غیبت موجه و خروج از کلاس)
 pub fn generate_principal_report(conn: &Connection, major: Option<&str>, grade: Option<&str>, section: Option<i32>, date_iso: &str, teacher: &str) -> Result<PrincipalReportBundle, CoreError> {
     let all = db::get_classes(conn)?;
     let multi = build_multi_section_map(&all);
@@ -275,17 +268,10 @@ pub fn export_daily_xlsx(conn: &Connection, major: &str, grade: &str, section: i
     wb.save_to_buffer().map_err(|e| CoreError::Import(e.to_string()))
 }
 
-/// خروجی اکسل دفتر نمره:
-/// اگر category_id > 0 باشد فقط همان عنوان (تگ) انتخاب‌شده + ستون توضیحات خروجی گرفته می‌شود؛
-/// اگر category_id <= 0 باشد کل عناوین (تگ‌ها) کنار هم خروجی گرفته می‌شوند.
 pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, section: i32, category_id: i64) -> Result<Vec<u8>, CoreError> {
     let all_cats = db::get_grade_categories(conn)?;
-    let cats: Vec<_> = if category_id > 0 {
-        all_cats.into_iter().filter(|c| c.id == category_id).collect()
-    } else {
-        all_cats
-    };
-    if cats.is_empty() { return Err(CoreError::InvalidInput("عنوان نمره‌ای برای خروجی پیدا نشد".into())); }
+    let cats: Vec<_> = if category_id > 0 { all_cats.into_iter().filter(|c| c.id == category_id).collect() } else { all_cats };
+    if cats.is_empty() { return Err(CoreError::InvalidInput("عنوان نمره‌ای پیدا نشد".into())); }
 
     let snap = db::get_class_attendance(conn, major, grade, section, "2025-10-12", Period::First, "")?;
     let mut wb = Workbook::new();
@@ -300,13 +286,9 @@ pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, sectio
 
     if cats.len() == 1 {
         let cat = &cats[0];
-        let rows = db::get_class_grades(conn, major, grade, section, cat.id)?;
         let mut by_id: HashMap<i64, (String, String)> = HashMap::new();
-        for r in rows { by_id.insert(r.student_id, (r.score, r.note)); }
-
-        for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر", "کد ملی", cat.name.as_str(), "توضیحات"].iter().enumerate() {
-            let _ = sh.write_string_with_format(0, c as u16, *h, &hf);
-        }
+        for r in db::get_class_grades(conn, major, grade, section, cat.id)? { by_id.insert(r.student_id, (r.score, r.note)); }
+        for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر", "کد ملی", cat.name.as_str(), "توضیحات"].iter().enumerate() { let _ = sh.write_string_with_format(0, c as u16, *h, &hf); }
         for (idx, s) in snap.students.iter().enumerate() {
             let r = (idx + 1) as u32;
             let (sc, nt) = by_id.get(&s.student_id).cloned().unwrap_or_default();
@@ -320,11 +302,7 @@ pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, sectio
         }
     } else {
         let mut score_map: HashMap<(i64, i64), String> = HashMap::new();
-        for c in &cats {
-            for r in db::get_class_grades(conn, major, grade, section, c.id)? {
-                if !r.score.is_empty() { score_map.insert((r.student_id, c.id), r.score); }
-            }
-        }
+        for c in &cats { for r in db::get_class_grades(conn, major, grade, section, c.id)? { if !r.score.is_empty() { score_map.insert((r.student_id, c.id), r.score); } } }
         for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر"].iter().enumerate() { let _ = sh.write_string_with_format(0, c as u16, *h, &hf); }
         for (ci, cat) in cats.iter().enumerate() { let _ = sh.write_string_with_format(0, (4 + ci) as u16, &cat.name, &hf); }
         for (idx, s) in snap.students.iter().enumerate() {
@@ -333,9 +311,7 @@ pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, sectio
             let _ = sh.write_string_with_format(r, 1, &s.first_name, &cf);
             let _ = sh.write_string_with_format(r, 2, &s.last_name, &cf);
             let _ = sh.write_string_with_format(r, 3, &s.father_name, &cf);
-            for (ci, cat) in cats.iter().enumerate() {
-                if let Some(sc) = score_map.get(&(s.student_id, cat.id)) { let _ = sh.write_string_with_format(r, (4 + ci) as u16, sc, &cf); }
-            }
+            for (ci, cat) in cats.iter().enumerate() { if let Some(sc) = score_map.get(&(s.student_id, cat.id)) { let _ = sh.write_string_with_format(r, (4 + ci) as u16, sc, &cf); } }
         }
     }
     sh.autofit();
@@ -350,9 +326,7 @@ pub fn export_monthly_xlsx(rep: &MonthlyClassReport, major: &str, grade: &str, s
     sh.set_right_to_left(true);
     let hf = Format::new().set_bold().set_font_name("Vazirmatn").set_background_color(Color::RGB(0x0D47A1)).set_font_color(Color::White).set_align(FormatAlign::Center);
     let cf = Format::new().set_font_name("Vazirmatn").set_align(FormatAlign::Center);
-    for (c, h) in ["ردیف", "کلاس", "نام", "نام خانوادگی", "نام پدر", "کد ملی", "حاضر", "غایب", "کل روز", "تأخیر", "غیبت موجه", "خروج", "درصد"].iter().enumerate() {
-        let _ = sh.write_string_with_format(0, c as u16, *h, &hf);
-    }
+    for (c, h) in ["ردیف", "کلاس", "نام", "نام خانوادگی", "نام پدر", "کد ملی", "حاضر", "غایب", "کل روز", "تأخیر", "غیبت موجه", "خروج", "درصد"].iter().enumerate() { let _ = sh.write_string_with_format(0, c as u16, *h, &hf); }
     let cl = cls_title(major, grade, sec, show_sec);
     for (i, s) in rep.students.iter().enumerate() {
         let r = (i + 1) as u32;

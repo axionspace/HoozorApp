@@ -22,8 +22,6 @@ import ir.hozoor.app.ui.theme.HozoorExpressiveTheme
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
-
-    /** قفل ریشه‌ای زبان فارسی و جهت RTL در سطح سیستم‌عامل اندروید تا هیچ دیالوگی روی گوشی ARM32 پرش LTR->RTL نداشته باشد */
     override fun attachBaseContext(newBase: Context) {
         val faLocale = Locale("fa", "IR")
         Locale.setDefault(faLocale)

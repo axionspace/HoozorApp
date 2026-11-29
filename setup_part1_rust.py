@@ -3,7 +3,7 @@ from pathlib import Path
 FILES = {
     "rust-core/Cargo.toml": r'''[package]
 name = "hozoor_core"
-version = "5.2.0"
+version = "6.0.0"
 edition = "2021"
 
 [lib]
@@ -106,7 +106,27 @@ pub struct StudentAttendanceRow {
 pub struct PeriodSummary { pub total: i32, pub present: i32, pub absent: i32, pub late: i32, pub excused: i32, pub left_class: i32 }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct ClassAttendanceSnapshot { pub jalali_date: String, pub is_period_saved: bool, pub summary: PeriodSummary, pub students: Vec<StudentAttendanceRow> }
+pub struct ClassAttendanceSnapshot {
+    pub jalali_date: String, pub is_period_saved: bool,
+    pub session_topic: String, pub session_homework: String, pub last_session_hint: String,
+    pub summary: PeriodSummary, pub students: Vec<StudentAttendanceRow>,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ScheduleSlot {
+    pub weekday: i32, // 0=شنبه .. 5=پنج‌شنبه
+    pub period: Period,
+    pub major: String, pub grade: String, pub section: i32, pub lesson_name: String,
+}
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct BellTimeRange { pub period: Period, pub start_time: String, pub end_time: String }
+
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct ResolvedSchedule {
+    pub matched: bool, pub period: Period,
+    pub major: String, pub grade: String, pub section: i32, pub lesson_name: String, pub label: String,
+}
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct ImportReport { pub imported_count: i32, pub skipped_count: i32, pub classes_count: i32 }
@@ -127,7 +147,7 @@ pub struct StudentGradeRow { pub student_id: i64, pub first_name: String, pub la
 pub struct SavedContact { pub id: i64, pub name: String, pub role: String, pub phone: String }
 
 #[derive(Debug, Clone, uniffi::Record)]
-pub struct BackupStats { pub students_count: i32, pub classes_count: i32, pub attendance_count: i32, pub grades_count: i32, pub contacts_count: i32 }
+pub struct BackupStats { pub students_count: i32, pub classes_count: i32, pub attendance_count: i32, pub grades_count: i32, pub contacts_count: i32, pub notes_count: i32 }
 
 #[derive(Debug, Clone, uniffi::Record)]
 pub struct TopStudentCount { pub full_name: String, pub count: i32 }
@@ -225,6 +245,22 @@ pub fn grade_rank(g: &str) -> i32 {
 }
 
 pub fn is_middle_grade(g: &str) -> bool { matches!(normalize_persian(g).as_str(), "هفتم" | "هشتم" | "نهم") }
+
+/// اندیس روز هفته ایرانی از تاریخ میلادی ISO: 0=شنبه .. 5=پنج‌شنبه، 6=جمعه
+pub fn iso_to_persian_weekday(iso: &str) -> Option<i32> {
+    let p: Vec<&str> = iso.split('-').collect();
+    if p.len() != 3 { return None; }
+    let (Ok(gy), Ok(gm), Ok(gd)) = (p[0].parse::<i32>(), p[1].parse::<u32>(), p[2].parse::<u32>()) else { return None; };
+    if !(1..=12).contains(&gm) || !(1..=31).contains(&gd) { return None; }
+    Some(((sun_wd(gy, gm, gd) + 1) % 7) as i32)
+}
+
+pub fn persian_weekday_name(idx: i32) -> &'static str {
+    match idx {
+        0 => "شنبه", 1 => "یکشنبه", 2 => "دوشنبه", 3 => "سه‌شنبه",
+        4 => "چهارشنبه", 5 => "پنج‌شنبه", 6 => "جمعه", _ => "",
+    }
+}
 
 pub fn format_iso_to_jalali(iso: &str) -> String {
     let p: Vec<&str> = iso.split('-').collect();
@@ -424,14 +460,16 @@ fn parse_csv(line: &str, delim: char) -> Vec<String> {
 ''',
 
     "rust-core/src/db.rs": r'''use crate::models::{
-    AttendanceStatus, BackupStats, ClassAnalytics, ClassAttendanceSnapshot, ClassGroup, CoreError,
-    GradeCategory, ImportReport, MonthlyClassReport, MonthlyStudentStat, Period, PeriodSummary,
-    SavedContact, StudentAttendanceRow, StudentGradeRow, StudentMonthlyEvent, TopStudentCount,
+    AttendanceStatus, BackupStats, BellTimeRange, ClassAnalytics, ClassAttendanceSnapshot,
+    ClassGroup, CoreError, GradeCategory, ImportReport, MonthlyClassReport, MonthlyStudentStat,
+    Period, PeriodSummary, ResolvedSchedule, SavedContact, ScheduleSlot, StudentAttendanceRow,
+    StudentGradeRow, StudentMonthlyEvent, TopStudentCount,
 };
 use crate::persian::{
-    format_iso_to_jalali, format_jalali_month_label, grade_rank, is_middle_grade,
-    jalali_month_range_iso, normalize_mobile, normalize_national_id, normalize_persian,
-    persian_sort_key,
+    format_iso_to_jalali, format_iso_to_jalali_short, format_jalali_month_label, grade_rank,
+    is_middle_grade, iso_to_persian_weekday, jalali_month_range_iso, normalize_mobile,
+    normalize_national_id, normalize_persian, persian_sort_key, persian_weekday_name,
+    to_persian_digits,
 };
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
@@ -441,6 +479,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 const DEFAULT_GRADE_CATEGORIES: [&str; 9] = [
     "مستمر مهر", "مستمر آبان", "مستمر آذر", "مستمر دی",
     "پودمان ۱", "پودمان ۲", "پودمان ۳", "پودمان ۴", "پودمان ۵",
+];
+
+const DEFAULT_BELL_TIMES: [(i32, &str, &str); 4] = [
+    (1, "07:30", "09:00"),
+    (2, "09:00", "10:30"),
+    (3, "10:30", "12:00"),
+    (4, "12:00", "13:30"),
 ];
 
 pub fn init_database(db_path: &str) -> Result<Connection, CoreError> {
@@ -485,6 +530,26 @@ pub fn init_database(db_path: &str) -> Result<Connection, CoreError> {
              id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL UNIQUE
          );
 
+         CREATE TABLE IF NOT EXISTS session_notes (
+             major TEXT NOT NULL, grade TEXT NOT NULL, section INTEGER NOT NULL,
+             date_iso TEXT NOT NULL, period INTEGER NOT NULL CHECK(period BETWEEN 1 AND 4),
+             topic TEXT NOT NULL DEFAULT '', homework TEXT NOT NULL DEFAULT '', updated_at INTEGER NOT NULL,
+             PRIMARY KEY (major, grade, section, date_iso, period)
+         );
+
+         CREATE TABLE IF NOT EXISTS weekly_schedule (
+             weekday INTEGER NOT NULL CHECK(weekday BETWEEN 0 AND 5),
+             period INTEGER NOT NULL CHECK(period BETWEEN 1 AND 4),
+             major TEXT NOT NULL, grade TEXT NOT NULL, section INTEGER NOT NULL,
+             lesson_name TEXT NOT NULL DEFAULT '',
+             PRIMARY KEY (weekday, period)
+         );
+
+         CREATE TABLE IF NOT EXISTS bell_times (
+             period INTEGER PRIMARY KEY CHECK(period BETWEEN 1 AND 4),
+             start_time TEXT NOT NULL, end_time TEXT NOT NULL
+         );
+
          CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
          CREATE INDEX IF NOT EXISTS idx_students_class ON students(major, grade, section);
          CREATE INDEX IF NOT EXISTS idx_students_search ON students(search_key);
@@ -501,6 +566,9 @@ pub fn init_database(db_path: &str) -> Result<Connection, CoreError> {
         for (idx, name) in DEFAULT_GRADE_CATEGORIES.iter().enumerate() {
             let _ = conn.execute("INSERT OR IGNORE INTO grade_categories (name, sort_order) VALUES (?1, ?2)", params![*name, idx as i32]);
         }
+    }
+    for (p, st, en) in DEFAULT_BELL_TIMES {
+        let _ = conn.execute("INSERT OR IGNORE INTO bell_times (period, start_time, end_time) VALUES (?1,?2,?3)", params![p, st, en]);
     }
     Ok(conn)
 }
@@ -570,10 +638,121 @@ pub fn get_class_attendance(conn: &Connection, major: &str, grade: &str, section
             _ => sum.present += 1,
         }
     }
-    Ok(ClassAttendanceSnapshot { jalali_date: format_iso_to_jalali(date_iso), is_period_saved: saved, summary: sum, students })
+
+    // یادداشت جلسه فعلی و یادآور آخرین جلسه قبلی همین کلاس
+    let (session_topic, session_homework) = conn.query_row(
+        "SELECT topic, homework FROM session_notes WHERE major=?1 AND grade=?2 AND section=?3 AND date_iso=?4 AND period=?5",
+        params![major, grade, section, date_iso, pn],
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+    ).unwrap_or_default();
+
+    let last_session_hint = conn.query_row(
+        "SELECT date_iso, period, topic, homework FROM session_notes
+         WHERE major=?1 AND grade=?2 AND section=?3 AND (topic!='' OR homework!='')
+           AND NOT (date_iso=?4 AND period=?5)
+           AND (date_iso < ?4 OR (date_iso = ?4 AND period < ?5))
+         ORDER BY date_iso DESC, period DESC LIMIT 1",
+        params![major, grade, section, date_iso, pn],
+        |r| {
+            let d: String = r.get(0)?;
+            let p = Period::from_i32(r.get(1)?);
+            let t: String = r.get(2)?;
+            let h: String = r.get(3)?;
+            let mut txt = format!("جلسه قبل ({} - {}):", format_iso_to_jalali_short(&d), p.label_fa());
+            if !t.is_empty() { txt.push_str(&format!(" {t}")); }
+            if !h.is_empty() { txt.push_str(&format!(" | تکلیف: {h}")); }
+            Ok(txt)
+        },
+    ).unwrap_or_default();
+
+    Ok(ClassAttendanceSnapshot {
+        jalali_date: format_iso_to_jalali(date_iso), is_period_saved: saved,
+        session_topic, session_homework, last_session_hint, summary: sum, students,
+    })
 }
 
-pub fn set_attendance(conn: &mut Connection, student_id: i64, date_iso: &str, period: Period, status: AttendanceStatus, event_time: &str, note: &str, teacher: &str, lesson: &str, class_time: &str) -> Result<(), CoreError> {
+pub fn save_session_note(conn: &Connection, major: &str, grade: &str, section: i32, date_iso: &str, period: Period, topic: &str, homework: &str) -> Result<(), CoreError> {
+    let (t, h) = (topic.trim(), homework.trim());
+    if t.is_empty() && h.is_empty() {
+        conn.execute("DELETE FROM session_notes WHERE major=?1 AND grade=?2 AND section=?3 AND date_iso=?4 AND period=?5", params![major, grade, section, date_iso, period.to_i32()])
+            .map_err(|e| CoreError::Database(e.to_string()))?;
+    } else {
+        conn.execute(
+            "INSERT INTO session_notes (major, grade, section, date_iso, period, topic, homework, updated_at)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
+             ON CONFLICT(major, grade, section, date_iso, period) DO UPDATE SET topic=excluded.topic, homework=excluded.homework, updated_at=excluded.updated_at",
+            params![major, grade, section, date_iso, period.to_i32(), t, h, now_unix()],
+        ).map_err(|e| CoreError::Database(e.to_string()))?;
+    }
+    Ok(())
+}
+
+// ===== برنامه هفتگی هوشمند (اختیاری) =====
+pub fn get_bell_times(conn: &Connection) -> Result<Vec<BellTimeRange>, CoreError> {
+    let mut st = conn.prepare_cached("SELECT period, start_time, end_time FROM bell_times ORDER BY period ASC").map_err(|e| CoreError::Database(e.to_string()))?;
+    let rows = st.query_map([], |r| Ok(BellTimeRange { period: Period::from_i32(r.get(0)?), start_time: r.get(1)?, end_time: r.get(2)? }))
+        .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
+    Ok(rows)
+}
+
+pub fn set_bell_time(conn: &Connection, period: Period, start_time: &str, end_time: &str) -> Result<(), CoreError> {
+    conn.execute("INSERT INTO bell_times (period, start_time, end_time) VALUES (?1,?2,?3) ON CONFLICT(period) DO UPDATE SET start_time=excluded.start_time, end_time=excluded.end_time",
+        params![period.to_i32(), start_time.trim(), end_time.trim()]).map_err(|e| CoreError::Database(e.to_string()))?;
+    Ok(())
+}
+
+pub fn get_weekly_schedule(conn: &Connection) -> Result<Vec<ScheduleSlot>, CoreError> {
+    let mut st = conn.prepare_cached("SELECT weekday, period, major, grade, section, lesson_name FROM weekly_schedule ORDER BY weekday ASC, period ASC").map_err(|e| CoreError::Database(e.to_string()))?;
+    let rows = st.query_map([], |r| Ok(ScheduleSlot { weekday: r.get(0)?, period: Period::from_i32(r.get(1)?), major: r.get(2)?, grade: r.get(3)?, section: r.get(4)?, lesson_name: r.get(5)? }))
+        .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
+    Ok(rows)
+}
+
+pub fn set_schedule_slot(conn: &Connection, weekday: i32, period: Period, major: &str, grade: &str, section: i32, lesson_name: &str) -> Result<(), CoreError> {
+    if !(0..=5).contains(&weekday) { return Err(CoreError::InvalidInput("روز هفته نامعتبر است".into())); }
+    conn.execute(
+        "INSERT INTO weekly_schedule (weekday, period, major, grade, section, lesson_name) VALUES (?1,?2,?3,?4,?5,?6)
+         ON CONFLICT(weekday, period) DO UPDATE SET major=excluded.major, grade=excluded.grade, section=excluded.section, lesson_name=excluded.lesson_name",
+        params![weekday, period.to_i32(), major.trim(), grade.trim(), section.max(1), lesson_name.trim()],
+    ).map_err(|e| CoreError::Database(e.to_string()))?;
+    Ok(())
+}
+
+pub fn clear_schedule_slot(conn: &Connection, weekday: i32, period: Period) -> Result<(), CoreError> {
+    conn.execute("DELETE FROM weekly_schedule WHERE weekday=?1 AND period=?2", params![weekday, period.to_i32()]).map_err(|e| CoreError::Database(e.to_string()))?;
+    Ok(())
+}
+
+pub fn resolve_current_schedule(conn: &Connection, date_iso: &str, current_hhmm: &str) -> Result<ResolvedSchedule, CoreError> {
+    let empty = ResolvedSchedule { matched: false, period: Period::First, major: String::new(), grade: String::new(), section: 1, lesson_name: String::new(), label: String::new() };
+    let Some(wd) = iso_to_persian_weekday(date_iso) else { return Ok(empty); };
+    if wd > 5 { return Ok(empty); }
+
+    let norm_t = normalize_persian(current_hhmm);
+    let bells = get_bell_times(conn)?;
+    let matched_period = bells.iter().find(|b| norm_t.as_str() >= b.start_time.as_str() && norm_t.as_str() < b.end_time.as_str()).map(|b| b.period);
+    let Some(period) = matched_period else { return Ok(empty); };
+
+    let slot_res = conn.query_row(
+        "SELECT major, grade, section, lesson_name FROM weekly_schedule WHERE weekday=?1 AND period=?2",
+        params![wd, period.to_i32()],
+        |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i32>(2)?, r.get::<_, String>(3)?)),
+    );
+    let Ok((major, grade, section, lesson_name)) = slot_res else { return Ok(empty); };
+
+    // بررسی وجود واقعی کلاس در لیست دانش‌آموزان
+    let exists: i32 = conn.query_row("SELECT COUNT(*) FROM students WHERE major=?1 AND grade=?2 AND section=?3", params![&major, &grade, section], |r| r.get(0)).unwrap_or(0);
+    if exists == 0 { return Ok(empty); }
+
+    let cls_part = if major.is_empty() { format!("پایه {grade}") } else { format!("{major} {grade}") };
+    let sec_cnt: i32 = conn.query_row("SELECT COUNT(DISTINCT section) FROM students WHERE major=?1 AND grade=?2", params![&major, &grade], |r| r.get(0)).unwrap_or(1);
+    let full_cls = if sec_cnt > 1 { format!("{cls_part} شعبه {}", to_persian_digits(&section.to_string())) } else { cls_part };
+    let label = format!("برنامه هوشمند: {} {} • {full_cls}", persian_weekday_name(wd), period.label_fa());
+
+    Ok(ResolvedSchedule { matched: true, period, major, grade, section, lesson_name, label })
+}
+
+pub fn set_attendance(conn: &mut Connection, student_id: i64, date_iso: &str, period: Period, status: AttendanceStatus, event_time: &str, note: &str, teacher: &str, lesson: &str) -> Result<(), CoreError> {
     let tx = conn.transaction().map_err(|e| CoreError::Database(e.to_string()))?;
     let now = now_unix();
     let pn = period.to_i32();
@@ -581,35 +760,35 @@ pub fn set_attendance(conn: &mut Connection, student_id: i64, date_iso: &str, pe
 
     tx.execute(
         "INSERT OR IGNORE INTO attendance (student_id, date_iso, period, status, exit_time, note, teacher_name, lesson_name, class_time, updated_at)
-         SELECT s2.id, ?2, ?3, 1, '', '', ?4, ?5, ?6, ?7
+         SELECT s2.id, ?2, ?3, 1, '', '', ?4, ?5, '', ?6
          FROM students s1 INNER JOIN students s2 ON s2.major=s1.major AND s2.grade=s1.grade AND s2.section=s1.section
          WHERE s1.id=?1",
-        params![student_id, date_iso, pn, teacher.trim(), lesson.trim(), class_time.trim(), now],
+        params![student_id, date_iso, pn, teacher.trim(), lesson.trim(), now],
     ).map_err(|e| CoreError::Database(e.to_string()))?;
 
     tx.execute(
         "INSERT INTO attendance (student_id, date_iso, period, status, exit_time, note, teacher_name, lesson_name, class_time, updated_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'',?9)
          ON CONFLICT(student_id, date_iso, period) DO UPDATE SET
              status=excluded.status, exit_time=excluded.exit_time, note=excluded.note,
-             teacher_name=excluded.teacher_name, lesson_name=excluded.lesson_name, class_time=excluded.class_time, updated_at=excluded.updated_at",
-        params![student_id, date_iso, pn, status.to_i32(), clean_time, note.trim(), teacher.trim(), lesson.trim(), class_time.trim(), now],
+             teacher_name=excluded.teacher_name, lesson_name=excluded.lesson_name, updated_at=excluded.updated_at",
+        params![student_id, date_iso, pn, status.to_i32(), clean_time, note.trim(), teacher.trim(), lesson.trim(), now],
     ).map_err(|e| CoreError::Database(e.to_string()))?;
     tx.commit().map_err(|e| CoreError::Database(e.to_string()))?;
     Ok(())
 }
 
-pub fn mark_class_status(conn: &Connection, major: &str, grade: &str, section: i32, date_iso: &str, period: Period, status: AttendanceStatus, only_unmarked: bool, teacher: &str, lesson: &str, class_time: &str) -> Result<i32, CoreError> {
+pub fn mark_class_status(conn: &Connection, major: &str, grade: &str, section: i32, date_iso: &str, period: Period, status: AttendanceStatus, only_unmarked: bool, teacher: &str, lesson: &str) -> Result<i32, CoreError> {
     let keep = if only_unmarked { 1 } else { 0 };
     let n = conn.execute(
         "INSERT INTO attendance (student_id, date_iso, period, status, exit_time, note, teacher_name, lesson_name, class_time, updated_at)
-         SELECT id, ?1, ?2, ?3, '', '', ?4, ?5, ?6, ?7 FROM students WHERE major=?8 AND grade=?9 AND section=?10
+         SELECT id, ?1, ?2, ?3, '', '', ?4, ?5, '', ?6 FROM students WHERE major=?7 AND grade=?8 AND section=?9
          ON CONFLICT(student_id, date_iso, period) DO UPDATE SET
-             status = CASE WHEN ?11=1 AND attendance.status!=0 THEN attendance.status ELSE excluded.status END,
-             exit_time = CASE WHEN ?11=1 AND attendance.status!=0 THEN attendance.exit_time ELSE '' END,
-             note = CASE WHEN ?11=1 AND attendance.status!=0 THEN attendance.note ELSE '' END,
+             status = CASE WHEN ?10=1 AND attendance.status!=0 THEN attendance.status ELSE excluded.status END,
+             exit_time = CASE WHEN ?10=1 AND attendance.status!=0 THEN attendance.exit_time ELSE '' END,
+             note = CASE WHEN ?10=1 AND attendance.status!=0 THEN attendance.note ELSE '' END,
              updated_at=excluded.updated_at",
-        params![date_iso, period.to_i32(), status.to_i32(), teacher.trim(), lesson.trim(), class_time.trim(), now_unix(), major, grade, section, keep],
+        params![date_iso, period.to_i32(), status.to_i32(), teacher.trim(), lesson.trim(), now_unix(), major, grade, section, keep],
     ).map_err(|e| CoreError::Database(e.to_string()))?;
     Ok(n as i32)
 }
@@ -618,7 +797,7 @@ pub fn copy_from_previous_period(conn: &Connection, major: &str, grade: &str, se
     let prev = target.previous().ok_or_else(|| CoreError::InvalidInput("زنگ اول، زنگ قبلی ندارد".into()))?;
     let n = conn.execute(
         "INSERT INTO attendance (student_id, date_iso, period, status, exit_time, note, teacher_name, lesson_name, class_time, updated_at)
-         SELECT a.student_id, a.date_iso, ?1, a.status, a.exit_time, a.note, a.teacher_name, a.lesson_name, a.class_time, ?2
+         SELECT a.student_id, a.date_iso, ?1, a.status, a.exit_time, a.note, a.teacher_name, a.lesson_name, '', ?2
          FROM attendance a INNER JOIN students s ON s.id=a.student_id
          WHERE a.date_iso=?3 AND a.period=?4 AND s.major=?5 AND s.grade=?6 AND s.section=?7
          ON CONFLICT(student_id, date_iso, period) DO UPDATE SET status=excluded.status, exit_time=excluded.exit_time, note=excluded.note, updated_at=excluded.updated_at",
@@ -663,9 +842,7 @@ pub fn delete_class(conn: &Connection, major: &str, grade: &str, section: i32) -
 pub fn get_grade_categories(conn: &Connection) -> Result<Vec<GradeCategory>, CoreError> {
     let mut st = conn.prepare_cached("SELECT id, name FROM grade_categories ORDER BY sort_order ASC, id ASC").map_err(|e| CoreError::Database(e.to_string()))?;
     let rows = st.query_map([], |r| Ok(GradeCategory { id: r.get(0)?, name: r.get(1)? }))
-        .map_err(|e| CoreError::Database(e.to_string()))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| CoreError::Database(e.to_string()))?;
+        .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
     Ok(rows)
 }
 
@@ -708,9 +885,7 @@ pub fn set_student_grade(conn: &Connection, student_id: i64, category_id: i64, s
 pub fn get_saved_contacts(conn: &Connection) -> Result<Vec<SavedContact>, CoreError> {
     let mut st = conn.prepare_cached("SELECT id, name, role, phone FROM saved_contacts ORDER BY id ASC").map_err(|e| CoreError::Database(e.to_string()))?;
     let rows = st.query_map([], |r| Ok(SavedContact { id: r.get(0)?, name: r.get(1)?, role: r.get(2)?, phone: r.get(3)? }))
-        .map_err(|e| CoreError::Database(e.to_string()))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| CoreError::Database(e.to_string()))?;
+        .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
     Ok(rows)
 }
 
@@ -735,6 +910,7 @@ pub fn get_backup_stats(conn: &Connection) -> Result<BackupStats, CoreError> {
         attendance_count: conn.query_row("SELECT COUNT(*) FROM attendance WHERE status!=0", [], |r| r.get(0)).unwrap_or(0),
         grades_count: conn.query_row("SELECT COUNT(*) FROM student_grades WHERE score!=''", [], |r| r.get(0)).unwrap_or(0),
         contacts_count: conn.query_row("SELECT COUNT(*) FROM saved_contacts", [], |r| r.get(0)).unwrap_or(0),
+        notes_count: conn.query_row("SELECT COUNT(*) FROM session_notes", [], |r| r.get(0)).unwrap_or(0),
     })
 }
 
@@ -773,25 +949,13 @@ pub fn get_class_analytics(conn: &Connection, major: &str, grade: &str, section:
 pub fn get_student_monthly_details(conn: &Connection, student_id: i64, jy: i32, jm_i: i32) -> Result<Vec<StudentMonthlyEvent>, CoreError> {
     let jm = jm_i.clamp(1, 12) as u32;
     let (s_iso, e_iso) = jalali_month_range_iso(jy, jm);
-    let mut st = conn.prepare_cached(
-        "SELECT date_iso, period, status, exit_time, note
-         FROM attendance
-         WHERE student_id=?1 AND date_iso>=?2 AND date_iso<=?3 AND status IN (2,3,4,5)
-         ORDER BY date_iso DESC, period ASC",
-    ).map_err(|e| CoreError::Database(e.to_string()))?;
-
+    let mut st = conn.prepare_cached("SELECT date_iso, period, status, exit_time, note FROM attendance WHERE student_id=?1 AND date_iso>=?2 AND date_iso<=?3 AND status IN (2,3,4,5) ORDER BY date_iso DESC, period ASC").map_err(|e| CoreError::Database(e.to_string()))?;
     let rows = st.query_map(params![student_id, s_iso, e_iso], |r| {
         let date_iso: String = r.get(0)?;
         let period = Period::from_i32(r.get(1)?);
         let status = AttendanceStatus::from_i32(r.get(2)?);
-        Ok(StudentMonthlyEvent {
-            jalali_date: format_iso_to_jalali(&date_iso),
-            date_iso, period_label: period.label_fa().to_string(),
-            status, event_time: r.get(3)?, note: r.get(4)?,
-        })
-    }).map_err(|e| CoreError::Database(e.to_string()))?
-      .collect::<Result<Vec<_>, _>>()
-      .map_err(|e| CoreError::Database(e.to_string()))?;
+        Ok(StudentMonthlyEvent { jalali_date: format_iso_to_jalali(&date_iso), date_iso, period_label: period.label_fa().to_string(), status, event_time: r.get(3)?, note: r.get(4)? })
+    }).map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
     Ok(rows)
 }
 
@@ -808,10 +972,7 @@ pub fn get_monthly_report(conn: &Connection, major: &str, grade: &str, section: 
         .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
 
     let (mut active_d, mut stu_d): (HashMap<String, HashSet<i32>>, HashMap<(i64, String), HashMap<i32, AttendanceStatus>>) = Default::default();
-    for (sid, d, p, st) in a_rows {
-        active_d.entry(d.clone()).or_default().insert(p);
-        stu_d.entry((sid, d)).or_default().insert(p, st);
-    }
+    for (sid, d, p, st) in a_rows { active_d.entry(d.clone()).or_default().insert(p); stu_d.entry((sid, d)).or_default().insert(p, st); }
 
     let (mut tap, mut tfd, mut tlc, mut sp, mut pc) = (0, 0, 0, 0.0f64, 0);
     let mut stats = Vec::with_capacity(base.len());
@@ -850,29 +1011,37 @@ struct BkPayload {
     #[serde(default)] grade_categories: Vec<String>,
     #[serde(default)] grades: Vec<BkGrade>,
     #[serde(default)] contacts: Vec<BkContact>,
+    #[serde(default)] session_notes: Vec<BkSessionNote>,
+    #[serde(default)] weekly_schedule: Vec<BkSchedule>,
+    #[serde(default)] bell_times: Vec<BkBellTime>,
     #[serde(default)] settings: HashMap<String, String>,
 }
 #[derive(Serialize, Deserialize)]
 struct BkStu { row_num: i32, school_name: String, major: String, grade: String, section: i32, first_name: String, last_name: String, father_name: String, national_id: String, mobile: String }
 #[derive(Serialize, Deserialize)]
-struct BkAtt { national_id: String, date_iso: String, period: i32, status: i32, #[serde(default)] exit_time: String, #[serde(default)] note: String, #[serde(default)] teacher_name: String, #[serde(default)] lesson_name: String, #[serde(default)] class_time: String }
+struct BkAtt { national_id: String, date_iso: String, period: i32, status: i32, #[serde(default)] exit_time: String, #[serde(default)] note: String, #[serde(default)] teacher_name: String, #[serde(default)] lesson_name: String }
 #[derive(Serialize, Deserialize)]
 struct BkGrade { national_id: String, category_name: String, score: String, #[serde(default)] note: String }
 #[derive(Serialize, Deserialize)]
 struct BkContact { name: String, #[serde(default)] role: String, phone: String }
+#[derive(Serialize, Deserialize)]
+struct BkSessionNote { major: String, grade: String, section: i32, date_iso: String, period: i32, topic: String, homework: String }
+#[derive(Serialize, Deserialize)]
+struct BkSchedule { weekday: i32, period: i32, major: String, grade: String, section: i32, lesson_name: String }
+#[derive(Serialize, Deserialize)]
+struct BkBellTime { period: i32, start_time: String, end_time: String }
 
 pub fn export_backup_json(conn: &Connection) -> Result<String, CoreError> {
     let mut st1 = conn.prepare("SELECT row_num,school_name,major,grade,section,first_name,last_name,father_name,national_id,mobile FROM students").map_err(|e| CoreError::Database(e.to_string()))?;
     let students: Vec<BkStu> = st1.query_map([], |r| Ok(BkStu { row_num: r.get(0)?, school_name: r.get(1)?, major: r.get(2)?, grade: r.get(3)?, section: r.get(4)?, first_name: r.get(5)?, last_name: r.get(6)?, father_name: r.get(7)?, national_id: r.get(8)?, mobile: r.get(9)? }))
         .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
 
-    let mut st2 = conn.prepare("SELECT s.national_id,a.date_iso,a.period,a.status,a.exit_time,a.note,a.teacher_name,a.lesson_name,a.class_time FROM attendance a INNER JOIN students s ON s.id=a.student_id").map_err(|e| CoreError::Database(e.to_string()))?;
-    let attendance: Vec<BkAtt> = st2.query_map([], |r| Ok(BkAtt { national_id: r.get(0)?, date_iso: r.get(1)?, period: r.get(2)?, status: r.get(3)?, exit_time: r.get(4)?, note: r.get(5)?, teacher_name: r.get(6)?, lesson_name: r.get(7)?, class_time: r.get(8)? }))
+    let mut st2 = conn.prepare("SELECT s.national_id,a.date_iso,a.period,a.status,a.exit_time,a.note,a.teacher_name,a.lesson_name FROM attendance a INNER JOIN students s ON s.id=a.student_id").map_err(|e| CoreError::Database(e.to_string()))?;
+    let attendance: Vec<BkAtt> = st2.query_map([], |r| Ok(BkAtt { national_id: r.get(0)?, date_iso: r.get(1)?, period: r.get(2)?, status: r.get(3)?, exit_time: r.get(4)?, note: r.get(5)?, teacher_name: r.get(6)?, lesson_name: r.get(7)? }))
         .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
 
     let mut st3 = conn.prepare("SELECT name FROM grade_categories ORDER BY sort_order ASC, id ASC").map_err(|e| CoreError::Database(e.to_string()))?;
-    let grade_categories: Vec<String> = st3.query_map([], |r| r.get(0))
-        .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
+    let grade_categories: Vec<String> = st3.query_map([], |r| r.get(0)).map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
 
     let mut st4 = conn.prepare("SELECT s.national_id,c.name,g.score,g.note FROM student_grades g INNER JOIN students s ON s.id=g.student_id INNER JOIN grade_categories c ON c.id=g.category_id WHERE g.score!='' OR g.note!=''").map_err(|e| CoreError::Database(e.to_string()))?;
     let grades: Vec<BkGrade> = st4.query_map([], |r| Ok(BkGrade { national_id: r.get(0)?, category_name: r.get(1)?, score: r.get(2)?, note: r.get(3)? }))
@@ -882,19 +1051,30 @@ pub fn export_backup_json(conn: &Connection) -> Result<String, CoreError> {
     let contacts: Vec<BkContact> = st5.query_map([], |r| Ok(BkContact { name: r.get(0)?, role: r.get(1)?, phone: r.get(2)? }))
         .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
 
-    let mut st6 = conn.prepare("SELECT key,value FROM app_settings").map_err(|e| CoreError::Database(e.to_string()))?;
-    let set_rows = st6.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))
+    let mut st6 = conn.prepare("SELECT major,grade,section,date_iso,period,topic,homework FROM session_notes").map_err(|e| CoreError::Database(e.to_string()))?;
+    let session_notes: Vec<BkSessionNote> = st6.query_map([], |r| Ok(BkSessionNote { major: r.get(0)?, grade: r.get(1)?, section: r.get(2)?, date_iso: r.get(3)?, period: r.get(4)?, topic: r.get(5)?, homework: r.get(6)? }))
         .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
+
+    let mut st7 = conn.prepare("SELECT weekday,period,major,grade,section,lesson_name FROM weekly_schedule").map_err(|e| CoreError::Database(e.to_string()))?;
+    let weekly_schedule: Vec<BkSchedule> = st7.query_map([], |r| Ok(BkSchedule { weekday: r.get(0)?, period: r.get(1)?, major: r.get(2)?, grade: r.get(3)?, section: r.get(4)?, lesson_name: r.get(5)? }))
+        .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
+
+    let mut st8 = conn.prepare("SELECT period,start_time,end_time FROM bell_times").map_err(|e| CoreError::Database(e.to_string()))?;
+    let bell_times: Vec<BkBellTime> = st8.query_map([], |r| Ok(BkBellTime { period: r.get(0)?, start_time: r.get(1)?, end_time: r.get(2)? }))
+        .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
+
+    let mut st9 = conn.prepare("SELECT key,value FROM app_settings").map_err(|e| CoreError::Database(e.to_string()))?;
+    let set_rows = st9.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))).map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
     let mut settings = HashMap::new();
     for (k, v) in set_rows { settings.insert(k, v); }
 
-    serde_json::to_string_pretty(&BkPayload { version: 5, students, attendance, grade_categories, grades, contacts, settings }).map_err(|e| CoreError::Import(e.to_string()))
+    serde_json::to_string_pretty(&BkPayload { version: 6, students, attendance, grade_categories, grades, contacts, session_notes, weekly_schedule, bell_times, settings }).map_err(|e| CoreError::Import(e.to_string()))
 }
 
 pub fn restore_backup_json(conn: &mut Connection, json_text: &str) -> Result<ImportReport, CoreError> {
     let p: BkPayload = serde_json::from_str(json_text.trim_start_matches('\u{FEFF}')).map_err(|e| CoreError::Import(format!("فایل پشتیبان معتبر نیست: {e}")))?;
     let tx = conn.transaction().map_err(|e| CoreError::Database(e.to_string()))?;
-    tx.execute_batch("DELETE FROM student_grades; DELETE FROM attendance; DELETE FROM students; DELETE FROM saved_contacts;").map_err(|e| CoreError::Database(e.to_string()))?;
+    tx.execute_batch("DELETE FROM student_grades; DELETE FROM attendance; DELETE FROM students; DELETE FROM saved_contacts; DELETE FROM session_notes; DELETE FROM weekly_schedule;").map_err(|e| CoreError::Database(e.to_string()))?;
 
     let mut stu_map = HashMap::new();
     for s in &p.students {
@@ -906,18 +1086,15 @@ pub fn restore_backup_json(conn: &mut Connection, json_text: &str) -> Result<Imp
     let now = now_unix();
     for a in &p.attendance {
         if let Some(&sid) = stu_map.get(&a.national_id) {
-            let _ = tx.execute("INSERT OR REPLACE INTO attendance (student_id,date_iso,period,status,exit_time,note,teacher_name,lesson_name,class_time,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
-                params![sid, a.date_iso, a.period, a.status, a.exit_time, a.note, a.teacher_name, a.lesson_name, a.class_time, now]);
+            let _ = tx.execute("INSERT OR REPLACE INTO attendance (student_id,date_iso,period,status,exit_time,note,teacher_name,lesson_name,class_time,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'',?9)",
+                params![sid, a.date_iso, a.period, a.status, a.exit_time, a.note, a.teacher_name, a.lesson_name, now]);
         }
     }
-    for (i, cname) in p.grade_categories.iter().enumerate() {
-        let _ = tx.execute("INSERT OR IGNORE INTO grade_categories (name, sort_order) VALUES (?1,?2)", params![cname, i as i32]);
-    }
+    for (i, cname) in p.grade_categories.iter().enumerate() { let _ = tx.execute("INSERT OR IGNORE INTO grade_categories (name, sort_order) VALUES (?1,?2)", params![cname, i as i32]); }
     let mut cat_map = HashMap::new();
     {
         let mut cst = tx.prepare("SELECT id, name FROM grade_categories").map_err(|e| CoreError::Database(e.to_string()))?;
-        let c_rows = cst.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?)))
-            .map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
+        let c_rows = cst.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).map_err(|e| CoreError::Database(e.to_string()))?.collect::<Result<Vec<_>, _>>().map_err(|e| CoreError::Database(e.to_string()))?;
         for (id, n) in c_rows { cat_map.insert(n, id); }
     }
     for g in &p.grades {
@@ -925,12 +1102,11 @@ pub fn restore_backup_json(conn: &mut Connection, json_text: &str) -> Result<Imp
             let _ = tx.execute("INSERT OR REPLACE INTO student_grades (student_id,category_id,score,note,updated_at) VALUES (?1,?2,?3,?4,?5)", params![sid, cid, g.score, g.note, now]);
         }
     }
-    for c in &p.contacts {
-        let _ = tx.execute("INSERT OR IGNORE INTO saved_contacts (name,role,phone) VALUES (?1,?2,?3)", params![c.name, c.role, c.phone]);
-    }
-    for (k, v) in &p.settings {
-        let _ = tx.execute("INSERT INTO app_settings (key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params![k, v]);
-    }
+    for c in &p.contacts { let _ = tx.execute("INSERT OR IGNORE INTO saved_contacts (name,role,phone) VALUES (?1,?2,?3)", params![c.name, c.role, c.phone]); }
+    for n in &p.session_notes { let _ = tx.execute("INSERT OR REPLACE INTO session_notes (major,grade,section,date_iso,period,topic,homework,updated_at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)", params![n.major, n.grade, n.section, n.date_iso, n.period, n.topic, n.homework, now]); }
+    for sc in &p.weekly_schedule { let _ = tx.execute("INSERT OR REPLACE INTO weekly_schedule (weekday,period,major,grade,section,lesson_name) VALUES (?1,?2,?3,?4,?5,?6)", params![sc.weekday, sc.period, sc.major, sc.grade, sc.section, sc.lesson_name]); }
+    for bt in &p.bell_times { let _ = tx.execute("INSERT OR REPLACE INTO bell_times (period,start_time,end_time) VALUES (?1,?2,?3)", params![bt.period, bt.start_time, bt.end_time]); }
+    for (k, v) in &p.settings { let _ = tx.execute("INSERT INTO app_settings (key,value) VALUES (?1,?2) ON CONFLICT(key) DO UPDATE SET value=excluded.value", params![k, v]); }
     let classes: i32 = tx.query_row("SELECT COUNT(*) FROM (SELECT DISTINCT major,grade,section FROM students)", [], |r| r.get(0)).unwrap_or(0);
     tx.commit().map_err(|e| CoreError::Database(e.to_string()))?;
     Ok(ImportReport { imported_count: p.students.len() as i32, skipped_count: 0, classes_count: classes })
@@ -968,13 +1144,7 @@ fn build_multi_section_map(all: &[ClassGroup]) -> HashMap<(String, String), bool
 fn late_suffix(val: &str, note: &str) -> String {
     let clean = val.trim();
     let t = to_persian_digits(clean);
-    let base = if t.is_empty() {
-        "تأخیر".to_string()
-    } else if clean.contains(':') {
-        format!("تأخیر ساعت {t}")
-    } else {
-        format!("تأخیر {t} دقیقه")
-    };
+    let base = if t.is_empty() { "تأخیر".to_string() } else if clean.contains(':') { format!("تأخیر ساعت {t}") } else { format!("تأخیر {t} دقیقه") };
     if note.trim().is_empty() { base } else { format!("{base} - {}", note.trim()) }
 }
 
@@ -1031,7 +1201,6 @@ pub fn generate_period_group_message(conn: &Connection, major: &str, grade: &str
     Ok(msg)
 }
 
-/// گزارش مدیر (بدون نمایش تعداد حاضرین — فقط اسامی غایبین، تأخیری‌ها، غیبت موجه و خروج از کلاس)
 pub fn generate_principal_report(conn: &Connection, major: Option<&str>, grade: Option<&str>, section: Option<i32>, date_iso: &str, teacher: &str) -> Result<PrincipalReportBundle, CoreError> {
     let all = db::get_classes(conn)?;
     let multi = build_multi_section_map(&all);
@@ -1216,17 +1385,10 @@ pub fn export_daily_xlsx(conn: &Connection, major: &str, grade: &str, section: i
     wb.save_to_buffer().map_err(|e| CoreError::Import(e.to_string()))
 }
 
-/// خروجی اکسل دفتر نمره:
-/// اگر category_id > 0 باشد فقط همان عنوان (تگ) انتخاب‌شده + ستون توضیحات خروجی گرفته می‌شود؛
-/// اگر category_id <= 0 باشد کل عناوین (تگ‌ها) کنار هم خروجی گرفته می‌شوند.
 pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, section: i32, category_id: i64) -> Result<Vec<u8>, CoreError> {
     let all_cats = db::get_grade_categories(conn)?;
-    let cats: Vec<_> = if category_id > 0 {
-        all_cats.into_iter().filter(|c| c.id == category_id).collect()
-    } else {
-        all_cats
-    };
-    if cats.is_empty() { return Err(CoreError::InvalidInput("عنوان نمره‌ای برای خروجی پیدا نشد".into())); }
+    let cats: Vec<_> = if category_id > 0 { all_cats.into_iter().filter(|c| c.id == category_id).collect() } else { all_cats };
+    if cats.is_empty() { return Err(CoreError::InvalidInput("عنوان نمره‌ای پیدا نشد".into())); }
 
     let snap = db::get_class_attendance(conn, major, grade, section, "2025-10-12", Period::First, "")?;
     let mut wb = Workbook::new();
@@ -1241,13 +1403,9 @@ pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, sectio
 
     if cats.len() == 1 {
         let cat = &cats[0];
-        let rows = db::get_class_grades(conn, major, grade, section, cat.id)?;
         let mut by_id: HashMap<i64, (String, String)> = HashMap::new();
-        for r in rows { by_id.insert(r.student_id, (r.score, r.note)); }
-
-        for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر", "کد ملی", cat.name.as_str(), "توضیحات"].iter().enumerate() {
-            let _ = sh.write_string_with_format(0, c as u16, *h, &hf);
-        }
+        for r in db::get_class_grades(conn, major, grade, section, cat.id)? { by_id.insert(r.student_id, (r.score, r.note)); }
+        for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر", "کد ملی", cat.name.as_str(), "توضیحات"].iter().enumerate() { let _ = sh.write_string_with_format(0, c as u16, *h, &hf); }
         for (idx, s) in snap.students.iter().enumerate() {
             let r = (idx + 1) as u32;
             let (sc, nt) = by_id.get(&s.student_id).cloned().unwrap_or_default();
@@ -1261,11 +1419,7 @@ pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, sectio
         }
     } else {
         let mut score_map: HashMap<(i64, i64), String> = HashMap::new();
-        for c in &cats {
-            for r in db::get_class_grades(conn, major, grade, section, c.id)? {
-                if !r.score.is_empty() { score_map.insert((r.student_id, c.id), r.score); }
-            }
-        }
+        for c in &cats { for r in db::get_class_grades(conn, major, grade, section, c.id)? { if !r.score.is_empty() { score_map.insert((r.student_id, c.id), r.score); } } }
         for (c, h) in ["ردیف", "نام", "نام خانوادگی", "نام پدر"].iter().enumerate() { let _ = sh.write_string_with_format(0, c as u16, *h, &hf); }
         for (ci, cat) in cats.iter().enumerate() { let _ = sh.write_string_with_format(0, (4 + ci) as u16, &cat.name, &hf); }
         for (idx, s) in snap.students.iter().enumerate() {
@@ -1274,9 +1428,7 @@ pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, sectio
             let _ = sh.write_string_with_format(r, 1, &s.first_name, &cf);
             let _ = sh.write_string_with_format(r, 2, &s.last_name, &cf);
             let _ = sh.write_string_with_format(r, 3, &s.father_name, &cf);
-            for (ci, cat) in cats.iter().enumerate() {
-                if let Some(sc) = score_map.get(&(s.student_id, cat.id)) { let _ = sh.write_string_with_format(r, (4 + ci) as u16, sc, &cf); }
-            }
+            for (ci, cat) in cats.iter().enumerate() { if let Some(sc) = score_map.get(&(s.student_id, cat.id)) { let _ = sh.write_string_with_format(r, (4 + ci) as u16, sc, &cf); } }
         }
     }
     sh.autofit();
@@ -1291,9 +1443,7 @@ pub fn export_monthly_xlsx(rep: &MonthlyClassReport, major: &str, grade: &str, s
     sh.set_right_to_left(true);
     let hf = Format::new().set_bold().set_font_name("Vazirmatn").set_background_color(Color::RGB(0x0D47A1)).set_font_color(Color::White).set_align(FormatAlign::Center);
     let cf = Format::new().set_font_name("Vazirmatn").set_align(FormatAlign::Center);
-    for (c, h) in ["ردیف", "کلاس", "نام", "نام خانوادگی", "نام پدر", "کد ملی", "حاضر", "غایب", "کل روز", "تأخیر", "غیبت موجه", "خروج", "درصد"].iter().enumerate() {
-        let _ = sh.write_string_with_format(0, c as u16, *h, &hf);
-    }
+    for (c, h) in ["ردیف", "کلاس", "نام", "نام خانوادگی", "نام پدر", "کد ملی", "حاضر", "غایب", "کل روز", "تأخیر", "غیبت موجه", "خروج", "درصد"].iter().enumerate() { let _ = sh.write_string_with_format(0, c as u16, *h, &hf); }
     let cl = cls_title(major, grade, sec, show_sec);
     for (i, s) in rep.students.iter().enumerate() {
         let r = (i + 1) as u32;
@@ -1360,10 +1510,11 @@ mod persian;
 mod reports;
 
 pub use models::{
-    AttendanceStatus, BackupStats, ClassAnalytics, ClassAttendanceSnapshot, ClassGroup, CoreError,
-    GradeCategory, ImportReport, JalaliDayCell, JalaliMonthGrid, JalaliYearMonth,
-    MonthlyClassReport, MonthlyStudentStat, Period, PeriodSummary, PrincipalReportBundle,
-    SavedContact, StudentAttendanceRow, StudentGradeRow, StudentMonthlyEvent, TopStudentCount,
+    AttendanceStatus, BackupStats, BellTimeRange, ClassAnalytics, ClassAttendanceSnapshot,
+    ClassGroup, CoreError, GradeCategory, ImportReport, JalaliDayCell, JalaliMonthGrid,
+    JalaliYearMonth, MonthlyClassReport, MonthlyStudentStat, Period, PeriodSummary,
+    PrincipalReportBundle, ResolvedSchedule, SavedContact, ScheduleSlot, StudentAttendanceRow,
+    StudentGradeRow, StudentMonthlyEvent, TopStudentCount,
 };
 
 use rusqlite::Connection;
@@ -1396,14 +1547,49 @@ impl AttendanceEngine {
         db::get_class_attendance(&*c, &major, &grade, section, &date_iso, period, &search_query)
     }
 
-    pub fn set_attendance(&self, student_id: i64, date_iso: String, period: Period, status: AttendanceStatus, event_time: String, note: String, teacher_name: String, lesson_name: String, class_time: String) -> Result<(), CoreError> {
-        let mut c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
-        db::set_attendance(&mut *c, student_id, &date_iso, period, status, &event_time, &note, &teacher_name, &lesson_name, &class_time)
+    pub fn save_session_note(&self, major: String, grade: String, section: i32, date_iso: String, period: Period, topic: String, homework: String) -> Result<(), CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::save_session_note(&*c, &major, &grade, section, &date_iso, period, &topic, &homework)
     }
 
-    pub fn mark_class_status(&self, major: String, grade: String, section: i32, date_iso: String, period: Period, status: AttendanceStatus, only_unmarked: bool, teacher_name: String, lesson_name: String, class_time: String) -> Result<i32, CoreError> {
+    pub fn get_bell_times(&self) -> Result<Vec<BellTimeRange>, CoreError> {
         let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
-        db::mark_class_status(&*c, &major, &grade, section, &date_iso, period, status, only_unmarked, &teacher_name, &lesson_name, &class_time)
+        db::get_bell_times(&*c)
+    }
+
+    pub fn set_bell_time(&self, period: Period, start_time: String, end_time: String) -> Result<(), CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::set_bell_time(&*c, period, &start_time, &end_time)
+    }
+
+    pub fn get_weekly_schedule(&self) -> Result<Vec<ScheduleSlot>, CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::get_weekly_schedule(&*c)
+    }
+
+    pub fn set_schedule_slot(&self, weekday: i32, period: Period, major: String, grade: String, section: i32, lesson_name: String) -> Result<(), CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::set_schedule_slot(&*c, weekday, period, &major, &grade, section, &lesson_name)
+    }
+
+    pub fn clear_schedule_slot(&self, weekday: i32, period: Period) -> Result<(), CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::clear_schedule_slot(&*c, weekday, period)
+    }
+
+    pub fn resolve_current_schedule(&self, date_iso: String, current_hhmm: String) -> Result<ResolvedSchedule, CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::resolve_current_schedule(&*c, &date_iso, &current_hhmm)
+    }
+
+    pub fn set_attendance(&self, student_id: i64, date_iso: String, period: Period, status: AttendanceStatus, event_time: String, note: String, teacher_name: String, lesson_name: String) -> Result<(), CoreError> {
+        let mut c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::set_attendance(&mut *c, student_id, &date_iso, period, status, &event_time, &note, &teacher_name, &lesson_name)
+    }
+
+    pub fn mark_class_status(&self, major: String, grade: String, section: i32, date_iso: String, period: Period, status: AttendanceStatus, only_unmarked: bool, teacher_name: String, lesson_name: String) -> Result<i32, CoreError> {
+        let c = self.conn.lock().map_err(|_| CoreError::Database("Lock".into()))?;
+        db::mark_class_status(&*c, &major, &grade, section, &date_iso, period, status, only_unmarked, &teacher_name, &lesson_name)
     }
 
     pub fn copy_from_previous_period(&self, major: String, grade: String, section: i32, date_iso: String, target_period: Period) -> Result<i32, CoreError> {
@@ -1569,27 +1755,34 @@ impl AttendanceEngine {
 mod tests {
     use super::*;
     const SAMPLE: &str = "ردیف,نام مدرسه,رشته,پایه,شعبه,نام,نام خانوادگی,نام پدر,کد ملی,شماره موبایل\n\
-1,نمونه,الکتروتکنیک,دهم,1,علی,رضایی,حسن,4700153423,9170327544\n\
-2,نمونه,الکتروتکنیک,دهم,1,مهدی,کریمی,سعید,4700153429,9170327549\n";
+1,نمونه,الکتروتکنیک,دوازدهم,1,علی,رضایی,حسن,4700153423,9170327544\n";
 
     #[test]
-    fn test_v52_no_present_count_and_single_vs_all_gradebook_xlsx() {
+    fn test_v6_session_notes_and_smart_weekly_schedule() {
         let e = AttendanceEngine::new(":memory:".into()).unwrap();
         e.import_file_bytes("s.csv".into(), SAMPLE.as_bytes().to_vec(), true).unwrap();
-        let snap = e.get_class_attendance("الکتروتکنیک".into(), "دهم".into(), 1, "2025-11-26".into(), Period::First, "".into()).unwrap();
-        let sid = snap.students[0].student_id;
 
-        e.set_attendance(sid, "2025-11-26".into(), Period::First, AttendanceStatus::Absent, "".into(), "".into(), "دبیر".into(), "برق".into(), "08:00".into()).unwrap();
-        let rep = e.generate_principal_report("الکتروتکنیک".into(), "دهم".into(), 1, "2025-11-26".into(), false, "دبیر".into()).unwrap();
-        assert!(!rep.full_text.contains("حاضر"));
-        assert!(!rep.sms_text.contains("حاضر"));
-        assert!(rep.sms_text.contains("علی رضایی(غایب)"));
+        // یادداشت جلسه قبل و یادآور آن در جلسه بعدی
+        e.save_session_note("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-22".into(), Period::First, "تا صفحه ۴۸".into(), "تمرین فصل ۲".into()).unwrap();
+        let next_snap = e.get_class_attendance("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-29".into(), Period::Second, "".into()).unwrap();
+        assert!(next_snap.last_session_hint.contains("تا صفحه ۴۸"));
+        assert!(next_snap.last_session_hint.contains("تمرین فصل ۲"));
 
-        let cats = e.get_grade_categories().unwrap();
-        let one_xlsx = e.export_gradebook_xlsx("الکتروتکنیک".into(), "دهم".into(), 1, cats[0].id).unwrap();
-        let all_xlsx = e.export_gradebook_xlsx("الکتروتکنیک".into(), "دهم".into(), 1, 0).unwrap();
-        assert!(one_xlsx.starts_with(b"PK\x03\x04"));
-        assert!(all_xlsx.starts_with(b"PK\x03\x04"));
+        // برنامه هفتگی هوشمند: یکشنبه (weekday=1) زنگ دوم (09:00..10:30)
+        // تاریخ 2026-11-29 یکشنبه است!
+        e.set_schedule_slot(1, Period::Second, "الکتروتکنیک".into(), "دوازدهم".into(), 1, "مدار".into()).unwrap();
+        let res = e.resolve_current_schedule("2026-11-29".into(), "09:15".into()).unwrap();
+        assert!(res.matched);
+        assert_eq!(res.period, Period::Second);
+        assert_eq!(res.major, "الکتروتکنیک");
+        assert_eq!(res.lesson_name, "مدار");
+
+        // پشتیبان‌گیری و بازیابی یادداشت‌ها و برنامه هفتگی
+        let bk = e.export_backup_json().unwrap();
+        let e2 = AttendanceEngine::new(":memory:".into()).unwrap();
+        e2.restore_backup_json(bk).unwrap();
+        assert_eq!(e2.get_weekly_schedule().unwrap().len(), 1);
+        assert_eq!(e2.get_backup_stats().unwrap().notes_count, 1);
     }
 }
 ''',
@@ -1602,7 +1795,7 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8", newline="\n")
         print(f"Created: {rel}")
-    print(f"\nPart 1 (Rust Core v5.2) done: {len(FILES)} files.")
+    print(f"\nPart 1 (Rust Core v6.0) done: {len(FILES)} files.")
 
 
 if __name__ == "__main__":

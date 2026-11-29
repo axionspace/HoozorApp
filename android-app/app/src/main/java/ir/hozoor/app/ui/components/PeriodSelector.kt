@@ -25,21 +25,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import uniffi.hozoor_core.Period
 
-private val ALL_PERIODS = listOf(
-    Period.FIRST to "زنگ ۱",
-    Period.SECOND to "زنگ ۲",
-    Period.THIRD to "زنگ ۳",
-    Period.FOURTH to "زنگ ۴"
-)
+private val ALL_PERIODS = listOf(Period.FIRST to "زنگ ۱", Period.SECOND to "زنگ ۲", Period.THIRD to "زنگ ۳", Period.FOURTH to "زنگ ۴")
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PeriodSelector(selectedPeriod: Period, onSelectPeriod: (Period) -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
-    Row(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
-    ) {
+    Row(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         ALL_PERIODS.forEachIndexed { index, (period, label) ->
             val checked = selectedPeriod == period
             val shapes = when (index) {
@@ -50,20 +42,14 @@ fun PeriodSelector(selectedPeriod: Period, onSelectPeriod: (Period) -> Unit, mod
             ToggleButton(
                 checked = checked,
                 onCheckedChange = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelectPeriod(period) },
-                modifier = Modifier.weight(1f),
-                shapes = shapes,
+                modifier = Modifier.weight(1f), shapes = shapes,
                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 8.dp),
                 colors = ToggleButtonDefaults.toggleButtonColors(
-                    checkedContainerColor = MaterialTheme.colorScheme.primary,
-                    checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface
+                    checkedContainerColor = MaterialTheme.colorScheme.primary, checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface
                 )
             ) {
-                if (checked) {
-                    Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(2.dp))
-                }
+                if (checked) { Icon(Icons.Rounded.NotificationsActive, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(2.dp)) }
                 Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = if (checked) FontWeight.ExtraBold else FontWeight.SemiBold, maxLines = 1, softWrap = false)
             }
         }
