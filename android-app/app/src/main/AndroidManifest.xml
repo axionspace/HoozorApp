@@ -1,43 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <queries>
-        <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="smsto" /></intent>
-        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="sms" /></intent>
-        <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent>
-        <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="text/plain" /></intent>
-        <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent>
-        <intent><action android:name="android.intent.action.PICK" /><data android:mimeType="vnd.android.cursor.dir/phone_v2" /></intent>
-        <intent><action android:name="android.intent.action.PICK" /><data android:mimeType="vnd.android.cursor.dir/contact" /></intent>
-        <package android:name="com.google.android.contacts" />
-        <package android:name="com.android.contacts" />
-        <package android:name="com.samsung.android.app.contacts" />
-        <package android:name="com.miui.contacts" />
-        <package android:name="com.huawei.contacts" />
-        <package android:name="com.hihonor.contacts" />
-        <package android:name="com.oplus.contacts" />
-    </queries>
 
-    <application
-        android:name=".HozoorApplication"
-        android:allowBackup="true"
-        android:icon="@drawable/ic_launcher_hozoor"
-        android:label="حضور و غیاب"
-        android:supportsRtl="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"> <queries> <intent><action android:name="android.intent.action.SENDTO" /><data android:scheme="smsto" /></intent> <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="sms" /></intent> <intent><action android:name="android.intent.action.VIEW" /><data android:scheme="https" /></intent> <intent><action android:name="android.intent.action.SEND" /><data android:mimeType="text/plain" /></intent> <intent><action android:name="android.intent.action.DIAL" /><data android:scheme="tel" /></intent> <intent><action android:name="android.intent.action.PICK" /><data android:mimeType="vnd.android.cursor.dir/phone_v2" /></intent> <intent><action android:name="android.intent.action.PICK" /><data android:mimeType="vnd.android.cursor.dir/contact" /></intent> <package android:name="com.google.android.contacts" /> <package android:name="com.android.contacts" /> <package android:name="com.samsung.android.app.contacts" /> <package android:name="com.miui.contacts" /> <package android:name="com.huawei.contacts" /> <package android:name="com.hihonor.contacts" /> <package android:name="com.oplus.contacts" /> </queries>
 
-        <activity android:name=".MainActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+<application
+    android:name=".HozoorApplication"
+    android:allowBackup="true"
+    android:icon="@drawable/ic_launcher_hozoor"
+    android:label="حضور و غیاب"
+    android:supportsRtl="true"
+    android:theme="@android:style/Theme.Material.Light.NoActionBar">
 
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
-        </provider>
-    </application>
+    <activity android:name=".MainActivity" android:exported="true">
+        <intent-filter>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent-filter>
+    </activity>
+
+    <provider
+        android:name="androidx.core.content.FileProvider"
+        android:authorities="${applicationId}.fileprovider"
+        android:exported="false"
+        android:grantUriPermissions="true">
+        <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+    </provider>
+</application>
+
 </manifest>

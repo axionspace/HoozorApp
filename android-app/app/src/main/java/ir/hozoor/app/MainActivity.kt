@@ -20,43 +20,43 @@ import ir.hozoor.app.ui.screens.AttendanceScreen
 import ir.hozoor.app.ui.state.AttendanceViewModel
 import ir.hozoor.app.ui.theme.HozoorExpressiveTheme
 import java.util.Locale
-
 class MainActivity : ComponentActivity() {
-    override fun attachBaseContext(newBase: Context) {
-        val faLocale = Locale("fa", "IR")
-        Locale.setDefault(faLocale)
-        val config = Configuration(newBase.resources.configuration).apply {
-            setLocale(faLocale)
-            setLayoutDirection(faLocale)
-        }
-        super.attachBaseContext(newBase.createConfigurationContext(config))
-    }
+override fun attachBaseContext(newBase: Context) {
+val faLocale = Locale("fa", "IR")
+Locale.setDefault(faLocale)
+val config = Configuration(newBase.resources.configuration).apply {
+setLocale(faLocale)
+setLayoutDirection(faLocale)
+}
+super.attachBaseContext(newBase.createConfigurationContext(config))
+}
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
-        enableEdgeToEdge()
-        val app = application as HozoorApplication
-        setContent {
-            val reduceMotion = remember {
-                val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-                val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-                am.isLowRamDevice || pm.isPowerSaveMode
-            }
-            val vm: AttendanceViewModel = viewModel(factory = object : ViewModelProvider.Factory {
-                @Suppress("UNCHECKED_CAST")
-                override fun <T : ViewModel> create(modelClass: Class<T>): T = AttendanceViewModel(app.engine) as T
-            })
-            val uiState by vm.uiState.collectAsStateWithLifecycle()
-            val systemDark = isSystemInDarkTheme()
-            val useDark = when (uiState.themeMode) {
-                "dark" -> true
-                "light" -> false
-                else -> systemDark
-            }
-            HozoorExpressiveTheme(darkTheme = useDark, dynamicColor = uiState.dynamicColorEnabled, reduceMotion = reduceMotion) {
-                AttendanceScreen(viewModel = vm, isDarkTheme = useDark)
-            }
+override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    window.decorView.layoutDirection = View.LAYOUT_DIRECTION_RTL
+    enableEdgeToEdge()
+    val app = application as HozoorApplication
+    setContent {
+        val reduceMotion = remember {
+            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            am.isLowRamDevice || pm.isPowerSaveMode
+        }
+        val vm: AttendanceViewModel = viewModel(factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T = AttendanceViewModel(app.engine) as T
+        })
+        val uiState by vm.uiState.collectAsStateWithLifecycle()
+        val systemDark = isSystemInDarkTheme()
+        val useDark = when (uiState.themeMode) {
+            "dark" -> true
+            "light" -> false
+            else -> systemDark
+        }
+        HozoorExpressiveTheme(darkTheme = useDark, dynamicColor = uiState.dynamicColorEnabled, reduceMotion = reduceMotion) {
+            AttendanceScreen(viewModel = vm, isDarkTheme = useDark)
         }
     }
+}
+
 }
