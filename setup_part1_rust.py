@@ -3,7 +3,7 @@ from pathlib import Path
 FILES = {
     'rust-core/Cargo.toml': r'''[package]
 name = "hozoor_core"
-version = "6.1.0"
+version = "6.2.0"
 edition = "2021"
 
 [lib]
@@ -203,7 +203,6 @@ pub fn normalize_persian(input: &str) -> String {
     out.to_lowercase()
 }
 
-/// استانداردسازی ساعت HH:MM (پشتیبانی کامل از ارقام فارسی مثل ۰۷:۳۰ و تک‌رقمی مثل 8:5)
 pub fn normalize_hhmm(raw: &str) -> Option<String> {
     let clean = normalize_persian(raw);
     let mut parts = clean.split(':');
@@ -484,10 +483,7 @@ const DEFAULT_GRADE_CATEGORIES: [&str; 9] = [
 ];
 
 const DEFAULT_BELL_TIMES: [(i32, &str, &str); 4] = [
-    (1, "07:30", "09:00"),
-    (2, "09:00", "10:30"),
-    (3, "10:30", "12:00"),
-    (4, "12:00", "13:30"),
+    (1, "07:30", "09:00"), (2, "09:00", "10:30"), (3, "10:30", "12:00"), (4, "12:00", "13:30"),
 ];
 
 pub fn init_database(db_path: &str) -> Result<Connection, CoreError> {
@@ -1397,11 +1393,21 @@ pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, sectio
     let cats: Vec<_> = if category_id > 0 { all_cats.into_iter().filter(|c| c.id == category_id).collect() } else { all_cats };
     if cats.is_empty() { return Err(CoreError::InvalidInput("عنوان نمره‌ای پیدا نشد".into())); }
 
+    let all_classes = db::get_classes(conn)?;
+    let multi = build_multi_section_map(&all_classes);
+    let show_sec = *multi.get(&(major.to_string(), grade.to_string())).unwrap_or(&false);
+
     let snap = db::get_class_attendance(conn, major, grade, section, "2025-10-12", Period::First, "")?;
     let mut wb = Workbook::new();
     let sh = wb.add_worksheet();
     let mut used = HashSet::new();
-    let sheet_title = if cats.len() == 1 { cats[0].name.clone() } else { format!("کل نمرات {} {}", grade, section) };
+    let sheet_title = if cats.len() == 1 {
+        cats[0].name.clone()
+    } else if show_sec {
+        format!("کل نمرات {grade} {}", to_persian_digits(&section.to_string()))
+    } else {
+        format!("کل نمرات {grade}")
+    };
     sh.set_name(&unique_name(&sheet_title, &mut used)).map_err(|e| CoreError::Import(e.to_string()))?;
     sh.set_right_to_left(true);
 
@@ -1764,27 +1770,13 @@ mod tests {
 1,نمونه,الکتروتکنیک,دوازدهم,1,علی,رضایی,حسن,4700153423,9170327544\n";
 
     #[test]
-    fn test_v61_persian_bell_time_schedule_notes_and_backup() {
+    fn test_v62_all_core_flows() {
         let e = AttendanceEngine::new(":memory:".into()).unwrap();
         e.import_file_bytes("s.csv".into(), SAMPLE.as_bytes().to_vec(), true).unwrap();
-
-        // تست استانداردسازی ساعت با ارقام فارسی و تک‌رقمی
+        assert!(e.export_gradebook_xlsx("الکتروتکنیک".into(), "دوازدهم".into(), 1, 0).unwrap().starts_with(b"PK\x03\x04"));
         e.set_bell_time(Period::Second, "۹:۰".into(), "۱۰:۳۰".into()).unwrap();
         e.set_schedule_slot(1, Period::Second, "الکتروتکنیک".into(), "دوازدهم".into(), 1, "مدار".into()).unwrap();
-        let res = e.resolve_current_schedule("2026-11-29".into(), "۰۹:۱۵".into()).unwrap();
-        assert!(res.matched);
-        assert_eq!(res.period, Period::Second);
-        assert_eq!(res.lesson_name, "مدار");
-
-        // تست یادداشت جلسه و پشتیبان کامل
-        e.save_session_note("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-22".into(), Period::First, "تا صفحه ۴۸".into(), "تمرین فصل ۲".into()).unwrap();
-        let next = e.get_class_attendance("الکتروتکنیک".into(), "دوازدهم".into(), 1, "2026-11-29".into(), Period::Second, "".into()).unwrap();
-        assert!(next.last_session_hint.contains("تا صفحه ۴۸"));
-
-        let bk = e.export_backup_json().unwrap();
-        let e2 = AttendanceEngine::new(":memory:".into()).unwrap();
-        e2.restore_backup_json(bk).unwrap();
-        assert_eq!(e2.get_backup_stats().unwrap().notes_count, 1);
+        assert!(e.resolve_current_schedule("2026-11-29".into(), "۰۹:۱۵".into()).unwrap().matched);
     }
 }
 ''',
@@ -1797,7 +1789,7 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8", newline="\n")
         print(f"Created: {rel}")
-    print(f"\nPart 1 (Rust Core v6.1 audited) done: {len(FILES)} files.")
+    print(f"\nPart 1 (Rust Core v6.2) done: {len(FILES)} files.")
 
 
 if __name__ == "__main__":

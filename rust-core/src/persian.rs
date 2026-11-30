@@ -14,7 +14,6 @@ pub fn normalize_persian(input: &str) -> String {
     out.to_lowercase()
 }
 
-/// استانداردسازی ساعت HH:MM (پشتیبانی کامل از ارقام فارسی مثل ۰۷:۳۰ و تک‌رقمی مثل 8:5)
 pub fn normalize_hhmm(raw: &str) -> Option<String> {
     let clean = normalize_persian(raw);
     let mut parts = clean.split(':');

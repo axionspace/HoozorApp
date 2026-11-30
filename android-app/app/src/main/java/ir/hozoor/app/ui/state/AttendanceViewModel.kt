@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,6 +18,7 @@ import uniffi.hozoor_core.BellTimeRange
 import uniffi.hozoor_core.ClassAnalytics
 import uniffi.hozoor_core.ClassGroup
 import uniffi.hozoor_core.GradeCategory
+import uniffi.hozoor_core.ImportReport
 import uniffi.hozoor_core.JalaliMonthGrid
 import uniffi.hozoor_core.MonthlyClassReport
 import uniffi.hozoor_core.MonthlyStudentStat
@@ -41,6 +43,15 @@ private data class StartupData(
     val schedule: List<ScheduleSlot>,
     val classes: List<ClassGroup>,
     val resolved: ResolvedSchedule?
+)
+
+private data class RestoreData(
+    val report: ImportReport,
+    val settings: Map<String, String>,
+    val categories: List<GradeCategory>,
+    val contacts: List<SavedContact>,
+    val bells: List<BellTimeRange>,
+    val schedule: List<ScheduleSlot>
 )
 
 @Immutable
@@ -101,17 +112,16 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
     private val _uiState = MutableStateFlow(AttendanceUiState())
     val uiState: StateFlow<AttendanceUiState> = _uiState.asStateFlow()
 
+    // جلوگیری کامل از Race Condition هنگام لمس‌های سریع روی ARM32 و ARM64
+    private var snapshotJob: Job? = null
+    private var gradebookJob: Job? = null
+    private var monthlyJob: Job? = null
+    private var exportSheetJob: Job? = null
+
     init {
         viewModelScope.launch {
             val data = withContext(Dispatchers.IO) {
-                val map = mapOf(
-                    "teacher" to engine.getSetting("teacher_name"),
-                    "lesson" to engine.getSetting("lesson_name"),
-                    "phone" to engine.getSetting("principal_phone"),
-                    "theme" to engine.getSetting("theme_mode").ifBlank { "system" },
-                    "dynamic" to engine.getSetting("dynamic_color").ifBlank { "true" },
-                    "auto_sched" to engine.getSetting("auto_schedule_enabled").ifBlank { "false" }
-                )
+                val map = readAllSettings()
                 val cats = engine.getGradeCategories()
                 val contacts = engine.getSavedContacts()
                 val bells = engine.getBellTimes()
@@ -152,6 +162,27 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         }
     }
 
+    private fun readAllSettings(): Map<String, String> = mapOf(
+        "teacher" to engine.getSetting("teacher_name"),
+        "lesson" to engine.getSetting("lesson_name"),
+        "phone" to engine.getSetting("principal_phone"),
+        "theme" to engine.getSetting("theme_mode").ifBlank { "system" },
+        "dynamic" to engine.getSetting("dynamic_color").ifBlank { "true" },
+        "auto_sched" to engine.getSetting("auto_schedule_enabled").ifBlank { "false" }
+    )
+
+    /** ساخت نام تمیز فایل خروجی: اگر کلاس در رشته و پایه خودش تک‌شعبه‌ای است، عدد شعبه حذف می‌شود */
+    private fun classFileTag(cls: ClassGroup): String {
+        val hasMulti = _uiState.value.classes.count { it.major == cls.major && it.grade == cls.grade } > 1
+        val cleanMajor = cls.major.trim().replace(" ", "_")
+        val cleanGrade = cls.grade.trim().replace(" ", "_")
+        return buildString {
+            if (cleanMajor.isNotBlank()) append("${cleanMajor}_")
+            append(cleanGrade)
+            if (hasMulti) append("_شعبه_${cls.section}")
+        }
+    }
+
     fun toggleDarkMode(currentlyDark: Boolean) {
         val next = if (currentlyDark) "light" else "dark"
         _uiState.update { it.copy(themeMode = next) }
@@ -189,10 +220,7 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
     fun setBellTime(period: Period, start: String, end: String) {
         viewModelScope.launch {
             try {
-                val bells = withContext(Dispatchers.IO) {
-                    engine.setBellTime(period, start, end)
-                    engine.getBellTimes()
-                }
+                val bells = withContext(Dispatchers.IO) { engine.setBellTime(period, start, end); engine.getBellTimes() }
                 _uiState.update { it.copy(bellTimes = bells) }
                 showMessage("ساعت زنگ ذخیره شد")
             } catch (e: Exception) { showMessage(e.message ?: "فرمت ساعت نامعتبر است") }
@@ -201,20 +229,14 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
 
     fun setScheduleSlot(weekday: Int, period: Period, cls: ClassGroup, lessonName: String) {
         viewModelScope.launch {
-            val sched = withContext(Dispatchers.IO) {
-                engine.setScheduleSlot(weekday, period, cls.major, cls.grade, cls.section, lessonName)
-                engine.getWeeklySchedule()
-            }
+            val sched = withContext(Dispatchers.IO) { engine.setScheduleSlot(weekday, period, cls.major, cls.grade, cls.section, lessonName); engine.getWeeklySchedule() }
             _uiState.update { it.copy(weeklySchedule = sched) }
         }
     }
 
     fun clearScheduleSlot(weekday: Int, period: Period) {
         viewModelScope.launch {
-            val sched = withContext(Dispatchers.IO) {
-                engine.clearScheduleSlot(weekday, period)
-                engine.getWeeklySchedule()
-            }
+            val sched = withContext(Dispatchers.IO) { engine.clearScheduleSlot(weekday, period); engine.getWeeklySchedule() }
             _uiState.update { it.copy(weeklySchedule = sched) }
         }
     }
@@ -365,8 +387,9 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
 
     fun exportGradebookExcel(categoryId: Long, onReady: (String, ByteArray) -> Unit) {
         val st = _uiState.value; val cls = st.selectedClass ?: return
+        val tag = classFileTag(cls)
         val catName = st.gradeCategories.find { it.id == categoryId }?.name?.replace(" ", "_")
-        val fileName = if (categoryId > 0 && !catName.isNullOrBlank()) "grades_${catName}_${cls.grade}_${cls.section}.xlsx" else "grades_all_${cls.grade}_${cls.section}.xlsx"
+        val fileName = if (categoryId > 0 && !catName.isNullOrBlank()) "نمرات_${catName}_${tag}.xlsx" else "کل_نمرات_${tag}.xlsx"
         viewModelScope.launch {
             try { onReady(fileName, withContext(Dispatchers.IO) { engine.exportGradebookXlsx(cls.major, cls.grade, cls.section, categoryId) }) }
             catch (e: Exception) { showMessage(e.message ?: "خطا") }
@@ -426,28 +449,35 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             try {
-                val (rep, cats, contacts, bells, sched) = withContext(Dispatchers.IO) {
-                    val r = engine.restoreBackupJson(json)
-                    listOf(r, engine.getGradeCategories(), engine.getSavedContacts(), engine.getBellTimes(), engine.getWeeklySchedule())
-                }.let {
-                    @Suppress("UNCHECKED_CAST")
-                    object {
-                        val r = it[0] as uniffi.hozoor_core.ImportReport
-                        val c = it[1] as List<GradeCategory>
-                        val ct = it[2] as List<SavedContact>
-                        val b = it[3] as List<BellTimeRange>
-                        val sc = it[4] as List<ScheduleSlot>
-                    }
-                }.let { Tuple5(it.r, it.c, it.ct, it.b, it.sc) }
-                _uiState.update { it.copy(gradeCategories = cats, selectedGradeCategoryId = cats.firstOrNull()?.id ?: 0L, savedContacts = contacts, bellTimes = bells, weeklySchedule = sched) }
-                refreshClassesAndData(); showMessage("پشتیبان کامل بازیابی شد (${rep.importedCount} دانش‌آموز)")
+                val restored = withContext(Dispatchers.IO) {
+                    val rep = engine.restoreBackupJson(json)
+                    RestoreData(rep, readAllSettings(), engine.getGradeCategories(), engine.getSavedContacts(), engine.getBellTimes(), engine.getWeeklySchedule())
+                }
+                val s = restored.settings
+                _uiState.update {
+                    it.copy(
+                        teacherName = s["teacher"].orEmpty(),
+                        lessonName = s["lesson"].orEmpty(),
+                        principalPhone = s["phone"].orEmpty(),
+                        themeMode = s["theme"] ?: it.themeMode,
+                        dynamicColorEnabled = s["dynamic"] != "false",
+                        autoScheduleEnabled = s["auto_sched"] == "true",
+                        gradeCategories = restored.categories,
+                        selectedGradeCategoryId = restored.categories.firstOrNull()?.id ?: 0L,
+                        savedContacts = restored.contacts,
+                        bellTimes = restored.bells,
+                        weeklySchedule = restored.schedule
+                    )
+                }
+                refreshClassesAndData()
+                showMessage("پشتیبان کامل بازیابی شد (${restored.report.importedCount} دانش‌آموز)")
             } catch (e: Exception) { _uiState.update { it.copy(isLoading = false) }; showMessage(e.message ?: "پشتیبان نامعتبر است") }
         }
     }
 
     fun exportBackupJson(onReady: (String, ByteArray) -> Unit) {
         val d = _uiState.value.selectedDate
-        viewModelScope.launch { onReady("hozoor_backup_$d.json", withContext(Dispatchers.IO) { engine.exportBackupJson() }.toByteArray(Charsets.UTF_8)) }
+        viewModelScope.launch { onReady("پشتیبان_حضور_$d.json", withContext(Dispatchers.IO) { engine.exportBackupJson() }.toByteArray(Charsets.UTF_8)) }
     }
 
     fun exportTemplateExcel(onReady: (String, ByteArray) -> Unit) {
@@ -456,8 +486,10 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
 
     fun prepareExportSheet(wholeSchool: Boolean = _uiState.value.reportWholeSchool) {
         val st = _uiState.value; val cls = st.selectedClass ?: return
-        _uiState.update { it.copy(reportWholeSchool = wholeSchool, sheetFeedback = null) }
-        viewModelScope.launch {
+        exportSheetJob?.cancel()
+        // پاک‌کردن فوری گزارش قبلی تا متن کلاس قبلی لحظه‌ای نشان داده نشود
+        _uiState.update { it.copy(reportWholeSchool = wholeSchool, sheetFeedback = null, principalReport = null) }
+        exportSheetJob = viewModelScope.launch {
             val (bundle, stats, contacts) = withContext(Dispatchers.IO) {
                 Triple(engine.generatePrincipalReport(cls.major, cls.grade, cls.section, st.selectedDate.toString(), wholeSchool, st.teacherName), engine.getBackupStats(), engine.getSavedContacts())
             }
@@ -480,9 +512,10 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
 
     fun exportDailyExcel(whole: Boolean, onReady: (String, ByteArray) -> Unit) {
         val st = _uiState.value; val cls = st.selectedClass ?: return
+        val fileName = if (whole) "حضور_کل_مدرسه_${st.selectedDate}.xlsx" else "حضور_${classFileTag(cls)}_${st.selectedDate}.xlsx"
         viewModelScope.launch {
             val b = withContext(Dispatchers.IO) { engine.exportDailyXlsx(cls.major, cls.grade, cls.section, st.selectedDate.toString(), whole) }
-            onReady("${if (whole) "hozoor_all" else "hozoor_${cls.grade}_${cls.section}"}_${st.selectedDate}.xlsx", b)
+            onReady(fileName, b)
         }
     }
 
@@ -490,7 +523,7 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         val st = _uiState.value; val cls = st.selectedClass ?: return
         viewModelScope.launch {
             val c = withContext(Dispatchers.IO) { engine.exportDailyCsv(cls.major, cls.grade, cls.section, st.selectedDate.toString()) }
-            onReady("hozoor_${cls.grade}_${cls.section}_${st.selectedDate}.csv", c.toByteArray(Charsets.UTF_8))
+            onReady("حضور_${classFileTag(cls)}_${st.selectedDate}.csv", c.toByteArray(Charsets.UTF_8))
         }
     }
 
@@ -498,7 +531,7 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         val st = _uiState.value; val cls = st.selectedClass ?: return
         viewModelScope.launch {
             val b = withContext(Dispatchers.IO) { engine.exportMonthlyXlsx(cls.major, cls.grade, cls.section, st.monthlyYear, st.monthlyMonth) }
-            onReady("monthly_${cls.grade}_${cls.section}_${st.monthlyYear}_${st.monthlyMonth}.xlsx", b)
+            onReady("ماهانه_${classFileTag(cls)}_${st.monthlyYear}_${st.monthlyMonth}.xlsx", b)
         }
     }
 
@@ -506,7 +539,7 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         val st = _uiState.value; val cls = st.selectedClass ?: return
         viewModelScope.launch {
             val c = withContext(Dispatchers.IO) { engine.exportMonthlyCsv(cls.major, cls.grade, cls.section, st.monthlyYear, st.monthlyMonth) }
-            onReady("monthly_${cls.grade}_${cls.section}_${st.monthlyYear}_${st.monthlyMonth}.csv", c.toByteArray(Charsets.UTF_8))
+            onReady("ماهانه_${classFileTag(cls)}_${st.monthlyYear}_${st.monthlyMonth}.csv", c.toByteArray(Charsets.UTF_8))
         }
     }
 
@@ -516,7 +549,8 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
     private fun loadGradebook() {
         val st = _uiState.value; val cls = st.selectedClass ?: return
         val catId = st.selectedGradeCategoryId.takeIf { it > 0 } ?: st.gradeCategories.firstOrNull()?.id ?: return
-        viewModelScope.launch {
+        gradebookJob?.cancel()
+        gradebookJob = viewModelScope.launch {
             val rows = withContext(Dispatchers.IO) { engine.getClassGrades(cls.major, cls.grade, cls.section, catId) }
             _uiState.update { it.copy(selectedGradeCategoryId = catId, classGrades = rows) }
         }
@@ -524,7 +558,8 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
 
     private fun loadAnalyticsAndMonthly() {
         val st = _uiState.value; val cls = st.selectedClass ?: return
-        viewModelScope.launch {
+        monthlyJob?.cancel()
+        monthlyJob = viewModelScope.launch {
             val (a, m) = withContext(Dispatchers.IO) {
                 engine.getClassAnalytics(cls.major, cls.grade, cls.section) to
                     engine.getMonthlyReport(cls.major, cls.grade, cls.section, st.monthlyYear, st.monthlyMonth)
@@ -535,11 +570,12 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
 
     private fun loadAttendanceSnapshot() {
         val st = _uiState.value; val cls = st.selectedClass
+        snapshotJob?.cancel()
         if (cls == null) {
             _uiState.update { it.copy(isLoading = false, students = emptyList(), isPeriodSaved = false, sessionTopic = "", sessionHomework = "", lastSessionHint = "", summary = PeriodSummary(0, 0, 0, 0, 0, 0), jalaliDate = engine.formatJalaliDate(st.selectedDate.toString())) }
             return
         }
-        viewModelScope.launch {
+        snapshotJob = viewModelScope.launch {
             val snap = withContext(Dispatchers.IO) { engine.getClassAttendance(cls.major, cls.grade, cls.section, st.selectedDate.toString(), st.selectedPeriod, st.searchQuery) }
             _uiState.update {
                 it.copy(
@@ -551,5 +587,3 @@ class AttendanceViewModel(private val engine: AttendanceEngine) : ViewModel() {
         }
     }
 }
-
-private data class Tuple5<A, B, C, D, E>(val a: A, val b: B, val c: C, val d: D, val e: E)

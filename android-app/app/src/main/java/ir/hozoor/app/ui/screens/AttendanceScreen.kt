@@ -7,9 +7,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -28,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -72,7 +77,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,6 +130,20 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     var deletingStudent by remember { mutableStateOf<StudentAttendanceRow?>(null) }
     var showDeleteClassDialog by remember { mutableStateOf(false) }
     var pendingBackupBytes by remember { mutableStateOf<ByteArray?>(null) }
+
+    // مخفی شدن نرم نوار ابزار پایین هنگام اسکرول به پایین و ظاهر شدن دوباره هنگام اسکرول به بالا
+    var toolbarVisible by remember { mutableStateOf(true) }
+    val dailyListState = rememberLazyListState()
+    val toolbarScrollConn = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -8f) toolbarVisible = false
+                else if (available.y > 8f) toolbarVisible = true
+                return Offset.Zero
+            }
+        }
+    }
+    LaunchedEffect(state.selectedClass, state.selectedPeriod, state.activeTab) { toolbarVisible = true }
 
     val flaggedCount = state.summary.absent + state.summary.late + state.summary.excused + state.summary.leftClass
     val displayedStudents = remember(state.students, state.filterOnlyFlagged) {
@@ -188,6 +211,7 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         Box(modifier = Modifier.fillMaxSize().padding(pad)) {
             Column(modifier = Modifier.fillMaxSize()) {
+                // هدر تمیز با کپسول 38dp خوش‌دست و کمی پایین‌تر
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -205,16 +229,16 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                         modifier = Modifier.padding(top = 6.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Box(modifier = Modifier.size(34.dp).clip(CircleShape).clickable { viewModel.toggleDarkMode(isDarkTheme) }, contentAlignment = Alignment.Center) {
-                                Icon(if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "حالت تاریک یا روشن", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable { viewModel.toggleDarkMode(isDarkTheme) }, contentAlignment = Alignment.Center) {
+                                Icon(if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "حالت تاریک یا روشن", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
                             }
-                            Box(modifier = Modifier.width(1.dp).height(16.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                            Box(modifier = Modifier.size(34.dp).clip(CircleShape).clickable { showSettingsSheet = true }, contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Settings, "تنظیمات", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                            Box(modifier = Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.outlineVariant))
+                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable { showSettingsSheet = true }, contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Settings, "تنظیمات", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
                             }
                         }
                     }
@@ -242,7 +266,7 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                             Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(state.autoScheduleBanner, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            IconButton(onClick = viewModel::dismissAutoBanner, modifier = Modifier.size(22.dp)) { Icon(Icons.Rounded.Close, "بستن", modifier = Modifier.size(15.dp)) }
+                            IconButton(onClick = viewModel::dismissAutoBanner, modifier = Modifier.size(28.dp)) { Icon(Icons.Rounded.Close, "بستن", modifier = Modifier.size(16.dp)) }
                         }
                     }
                 }
@@ -288,7 +312,11 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                                     onExportCsv = { viewModel.exportMonthlyCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "CSV ماهانه") } },
                                     onRequestDeleteClass = { showDeleteClassDialog = true }
                                 )
-                                else -> LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 104.dp, top = 2.dp)) {
+                                else -> LazyColumn(
+                                    state = dailyListState,
+                                    modifier = Modifier.fillMaxSize().nestedScroll(toolbarScrollConn),
+                                    contentPadding = PaddingValues(bottom = 112.dp, top = 2.dp)
+                                ) {
                                     item(key = "cat_grid") {
                                         ClassCategorySelector(state.majors, state.selectedMajor, state.gradesForSelection, state.selectedGrade, state.sectionsForSelection, state.selectedSection, viewModel::selectMajor, viewModel::selectGrade, viewModel::selectSection)
                                     }
@@ -361,15 +389,20 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                 }
             }
 
-            if (state.activeTab == 0 && state.classes.isNotEmpty()) {
+            // نوار شناور پایین با انیمیشن مخفی‌شدن هنگام اسکرول به پایین و برگشتن هنگام اسکرول به بالا
+            AnimatedVisibility(
+                visible = state.activeTab == 0 && state.classes.isNotEmpty() && toolbarVisible,
+                enter = slideInVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) { it * 2 } + fadeIn(tween(180)),
+                exit = slideOutVertically(tween(200)) { it * 2 } + fadeOut(tween(140)),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)
+            ) {
                 ExpressiveAttendanceToolbar(
                     selectedPeriod = state.selectedPeriod,
                     onResetAllPresent = viewModel::resetAllToPresent,
                     onCopyFromPrevious = viewModel::copyFromPreviousPeriod,
                     onAddStudent = { showAddDialog = true },
                     onOpenExportSheet = { viewModel.prepareExportSheet(false); showExportSheet = true },
-                    onImportFile = { filePicker.launch(IMPORT_MIMES) },
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)
+                    onImportFile = { filePicker.launch(IMPORT_MIMES) }
                 )
             }
         }
@@ -377,22 +410,14 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
 
     if (showSettingsSheet) {
         SettingsSheet(
-            teacherName = state.teacherName,
-            lessonName = state.lessonName,
-            dynamicColorEnabled = state.dynamicColorEnabled,
-            autoScheduleEnabled = state.autoScheduleEnabled,
-            classes = state.classes,
-            bellTimes = state.bellTimes,
-            weeklySchedule = state.weeklySchedule,
-            onTeacherNameChange = viewModel::updateTeacherName,
-            onLessonNameChange = viewModel::updateLessonName,
-            onToggleDynamicColor = viewModel::toggleDynamicColor,
-            onToggleAutoSchedule = viewModel::toggleAutoSchedule,
+            teacherName = state.teacherName, lessonName = state.lessonName,
+            dynamicColorEnabled = state.dynamicColorEnabled, autoScheduleEnabled = state.autoScheduleEnabled,
+            classes = state.classes, bellTimes = state.bellTimes, weeklySchedule = state.weeklySchedule,
+            onTeacherNameChange = viewModel::updateTeacherName, onLessonNameChange = viewModel::updateLessonName,
+            onToggleDynamicColor = viewModel::toggleDynamicColor, onToggleAutoSchedule = viewModel::toggleAutoSchedule,
             onApplyScheduleNow = { viewModel.applySmartScheduleNow(); showSettingsSheet = false },
-            onSaveBellTime = viewModel::setBellTime,
-            onSetScheduleSlot = viewModel::setScheduleSlot,
-            onClearScheduleSlot = viewModel::clearScheduleSlot,
-            onDismiss = { showSettingsSheet = false }
+            onSaveBellTime = viewModel::setBellTime, onSetScheduleSlot = viewModel::setScheduleSlot,
+            onClearScheduleSlot = viewModel::clearScheduleSlot, onDismiss = { showSettingsSheet = false }
         )
     }
 

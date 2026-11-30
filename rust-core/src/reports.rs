@@ -273,11 +273,21 @@ pub fn export_gradebook_xlsx(conn: &Connection, major: &str, grade: &str, sectio
     let cats: Vec<_> = if category_id > 0 { all_cats.into_iter().filter(|c| c.id == category_id).collect() } else { all_cats };
     if cats.is_empty() { return Err(CoreError::InvalidInput("عنوان نمره‌ای پیدا نشد".into())); }
 
+    let all_classes = db::get_classes(conn)?;
+    let multi = build_multi_section_map(&all_classes);
+    let show_sec = *multi.get(&(major.to_string(), grade.to_string())).unwrap_or(&false);
+
     let snap = db::get_class_attendance(conn, major, grade, section, "2025-10-12", Period::First, "")?;
     let mut wb = Workbook::new();
     let sh = wb.add_worksheet();
     let mut used = HashSet::new();
-    let sheet_title = if cats.len() == 1 { cats[0].name.clone() } else { format!("کل نمرات {} {}", grade, section) };
+    let sheet_title = if cats.len() == 1 {
+        cats[0].name.clone()
+    } else if show_sec {
+        format!("کل نمرات {grade} {}", to_persian_digits(&section.to_string()))
+    } else {
+        format!("کل نمرات {grade}")
+    };
     sh.set_name(&unique_name(&sheet_title, &mut used)).map_err(|e| CoreError::Import(e.to_string()))?;
     sh.set_right_to_left(true);
 

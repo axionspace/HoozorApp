@@ -181,18 +181,13 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                             val pFg by animateColorAsState(if (isSel) onAccent else MaterialTheme.colorScheme.onSurfaceVariant, label = "pFg")
                             Surface(
                                 onClick = {
-                                    selectedLateMin = preset
-                                    manualMinText = preset.toString()
+                                    selectedLateMin = preset; manualMinText = preset.toString()
                                     if (!showManualInput) scope.launch { lateWheelState.animateScrollToItem(preset - 1) }
                                 },
                                 shape = RoundedCornerShape(12.dp), color = pBg,
                                 border = if (!isSel) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                                 modifier = Modifier.weight(1f).height(34.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                                    Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = pFg)
-                                }
-                            }
+                            ) { Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = pFg) } }
                         }
                     }
                 }
@@ -279,8 +274,14 @@ private fun ExpressiveWheelColumn(count: Int, startFrom: Int, listState: LazyLis
     val halfPx = with(LocalDensity.current) { (itemH / 2).roundToPx() }
     val fling = rememberSnapFlingBehavior(lazyListState = listState)
     val haptic = LocalHapticFeedback.current
+    var initialized by remember { mutableStateOf(false) }
+
     val currentIdx by remember { derivedStateOf { (listState.firstVisibleItemIndex + if (listState.firstVisibleItemScrollOffset >= halfPx) 1 else 0).coerceIn(0, count - 1) } }
-    LaunchedEffect(currentIdx) { onValueChange(startFrom + currentIdx); haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    LaunchedEffect(currentIdx) {
+        onValueChange(startFrom + currentIdx)
+        if (initialized) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        else initialized = true
+    }
 
     Box(modifier = Modifier.width(wheelWidth).height(itemH * 3), contentAlignment = Alignment.Center) {
         Surface(shape = RoundedCornerShape(16.dp), color = accent.copy(alpha = 0.16f), border = BorderStroke(1.8.dp, accent), modifier = Modifier.fillMaxWidth().height(itemH)) {}

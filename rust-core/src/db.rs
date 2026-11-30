@@ -21,10 +21,7 @@ const DEFAULT_GRADE_CATEGORIES: [&str; 9] = [
 ];
 
 const DEFAULT_BELL_TIMES: [(i32, &str, &str); 4] = [
-    (1, "07:30", "09:00"),
-    (2, "09:00", "10:30"),
-    (3, "10:30", "12:00"),
-    (4, "12:00", "13:30"),
+    (1, "07:30", "09:00"), (2, "09:00", "10:30"), (3, "10:30", "12:00"), (4, "12:00", "13:30"),
 ];
 
 pub fn init_database(db_path: &str) -> Result<Connection, CoreError> {
