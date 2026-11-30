@@ -2,43 +2,17 @@ package ir.hozoor.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Grade
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Sms
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,9 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.hozoor.app.ui.theme.StatusColors
 import ir.hozoor.app.ui.theme.VazirmatnFontFamily
-import uniffi.hozoor_core.AttendanceStatus
-import uniffi.hozoor_core.Period
-import uniffi.hozoor_core.StudentAttendanceRow
+import uniffi.hozoor_core.*
 
 @Suppress("DEPRECATION")
 private val PeriodDotTextStyle = TextStyle(
@@ -79,11 +51,7 @@ fun StudentAttendanceCard(
     val accentColor by animateColorAsState(statusPrimaryColor(student.currentStatus), spring(stiffness = Spring.StiffnessMediumLow), label = "acc")
     val activeIdx = when (selectedPeriod) { Period.FIRST -> 0; Period.SECOND -> 1; Period.THIRD -> 2; Period.FOURTH -> 3 }
 
-    Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.45f)), shadowElevation = 2.dp, tonalElevation = 2.dp
-    ) {
+    Surface(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.45f)), shadowElevation = 2.dp, tonalElevation = 2.dp) {
         Column(modifier = Modifier.padding(13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Surface(shape = CircleShape, color = accentColor.copy(alpha = 0.14f), border = BorderStroke(2.dp, accentColor), modifier = Modifier.size(36.dp)) {
@@ -112,21 +80,16 @@ fun StudentAttendanceCard(
                     }
                 }
             }
-
             val showTimedBanner = student.currentStatus == AttendanceStatus.LEFT_CLASS || (student.currentStatus == AttendanceStatus.LATE && (student.eventTime.isNotBlank() || student.note.isNotBlank()))
             AnimatedVisibility(visible = showTimedBanner) {
                 val isLateBanner = student.currentStatus == AttendanceStatus.LATE
                 val bColor = if (isLateBanner) StatusColors.Late else StatusColors.LeftClass
                 Surface(onClick = { onRequestTimedStatus(student.currentStatus) }, shape = RoundedCornerShape(12.dp), color = bColor.copy(alpha = 0.14f), border = BorderStroke(1.dp, bColor.copy(alpha = 0.5f)), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (isLateBanner) Icons.Rounded.Schedule else Icons.Rounded.DirectionsRun, null, tint = bColor, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(if (isLateBanner) Icons.Rounded.Schedule else Icons.Rounded.DirectionsRun, null, tint = bColor, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
                         val info = buildString {
-                            if (isLateBanner) {
-                                when { student.eventTime.isBlank() -> append("تأخیر"); student.eventTime.contains(":") -> append("تأخیر ساعت ${toPersianDigits(student.eventTime)}"); else -> append("تأخیر ${toPersianDigits(student.eventTime)} دقیقه") }
-                            } else {
-                                append("خروج از کلاس"); if (student.eventTime.isNotBlank()) append(" ساعت ${toPersianDigits(student.eventTime)}")
-                            }
+                            if (isLateBanner) { when { student.eventTime.isBlank() -> append("تأخیر"); student.eventTime.contains(":") -> append("تأخیر ساعت ${toPersianDigits(student.eventTime)}"); else -> append("تأخیر ${toPersianDigits(student.eventTime)} دقیقه") } }
+                            else { append("خروج از کلاس"); if (student.eventTime.isNotBlank()) append(" ساعت ${toPersianDigits(student.eventTime)}") }
                             if (student.note.isNotBlank()) append(" (${student.note})")
                         }
                         Text(info, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -134,7 +97,6 @@ fun StudentAttendanceCard(
                     }
                 }
             }
-
             Spacer(Modifier.height(10.dp))
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -145,7 +107,6 @@ fun StudentAttendanceCard(
                     AnimatedStatusPill("خروج", Icons.Rounded.DirectionsRun, student.currentStatus == AttendanceStatus.LEFT_CLASS, StatusColors.LeftClass, StatusColors.OnLeftClass, Modifier.weight(1f)) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRequestTimedStatus(AttendanceStatus.LEFT_CLASS) }
                 }
             }
-
             Spacer(Modifier.height(9.dp))
             val canNotify = student.currentStatus in listOf(AttendanceStatus.ABSENT, AttendanceStatus.LATE, AttendanceStatus.LEFT_CLASS)
             val notifyLabel = when (student.currentStatus) { AttendanceStatus.LATE -> "پیام تأخیر"; AttendanceStatus.LEFT_CLASS -> "پیام خروج"; else -> "پیام غیبت" }
@@ -167,8 +128,7 @@ private fun AnimatedStatusPill(label: String, icon: ImageVector, selected: Boole
     val corner by animateDpAsState(if (selected) 20.dp else 10.dp, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "sCr")
     val scale by animateFloatAsState(if (selected) 1.04f else 0.96f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "sSc")
     Column(modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(corner)).background(bg).clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(icon, label, tint = fg, modifier = Modifier.size(15.dp))
-        Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold, color = fg, maxLines = 1, softWrap = false)
+        Icon(icon, label, tint = fg, modifier = Modifier.size(15.dp)); Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold, color = fg, maxLines = 1, softWrap = false)
     }
 }
 
@@ -177,8 +137,7 @@ private fun ActionPill(label: String, icon: ImageVector, enabled: Boolean, bg: C
     val aBg by animateColorAsState(if (enabled) bg else MaterialTheme.colorScheme.surfaceContainer, label = "aBg")
     val aFg by animateColorAsState(if (enabled) fg else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), label = "aFg")
     Row(modifier = modifier.clip(RoundedCornerShape(13.dp)).background(aBg).clickable(enabled = enabled, onClick = onClick).padding(vertical = 7.dp, horizontal = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, label, tint = aFg, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = aFg, maxLines = 1)
+        Icon(icon, label, tint = aFg, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = aFg, maxLines = 1)
     }
 }
 

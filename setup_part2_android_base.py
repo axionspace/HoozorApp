@@ -41,8 +41,8 @@ android {
         applicationId = "ir.hozoor.app"
         minSdk = 24
         targetSdk = 35
-        versionCode = 10
-        versionName = "6.2.0"
+        versionCode = 11
+        versionName = "6.2.1"
     }
 
     signingConfigs {

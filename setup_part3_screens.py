@@ -7,23 +7,10 @@ STALE_FILES = [
 FILES = {
     'android-app/app/src/main/java/ir/hozoor/app/ui/components/PeriodSelector.kt': r'''package ir.hozoor.app.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -66,26 +53,12 @@ fun PeriodSelector(selectedPeriod: Period, onSelectPeriod: (Period) -> Unit, mod
     'android-app/app/src/main/java/ir/hozoor/app/ui/components/ClassCategorySelector.kt': r'''package ir.hozoor.app.ui.components
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -104,11 +77,7 @@ fun ClassCategorySelector(
     onSelectMajor: (String) -> Unit, onSelectGrade: (String) -> Unit, onSelectSection: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
+    Surface(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (majors.isNotEmpty()) AnimatedCategoryGrid("رشته", majors, selectedMajor, { it }, 52.dp, 2, MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary, MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f), MaterialTheme.colorScheme.onSurface, onSelectMajor)
             if (grades.isNotEmpty()) AnimatedCategoryGrid("پایه", grades, selectedGrade, { it }, 44.dp, 1, MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.onSecondary, MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f), MaterialTheme.colorScheme.onSurface, onSelectGrade)
@@ -118,10 +87,7 @@ fun ClassCategorySelector(
 }
 
 @Composable
-private fun <T> AnimatedCategoryGrid(
-    title: String, items: List<T>, selected: T, labelOf: (T) -> String,
-    itemHeight: Dp, maxLines: Int, selBg: Color, selFg: Color, unselBg: Color, unselFg: Color, onSelect: (T) -> Unit
-) {
+private fun <T> AnimatedCategoryGrid(title: String, items: List<T>, selected: T, labelOf: (T) -> String, itemHeight: Dp, maxLines: Int, selBg: Color, selFg: Color, unselBg: Color, unselFg: Color, onSelect: (T) -> Unit) {
     val haptic = LocalHapticFeedback.current
     Column {
         Text(title, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 5.dp, start = 2.dp))
@@ -134,11 +100,7 @@ private fun <T> AnimatedCategoryGrid(
                         val fg by animateColorAsState(if (isSel) selFg else unselFg, spring(stiffness = Spring.StiffnessMediumLow), label = "cFg")
                         val corner by animateDpAsState(if (isSel) 22.dp else 13.dp, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "cCr")
                         val scale by animateFloatAsState(if (isSel) 1.03f else 0.98f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "cSc")
-                        Surface(
-                            onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(item) },
-                            shape = RoundedCornerShape(corner), color = bg, shadowElevation = if (isSel) 3.dp else 0.dp,
-                            modifier = Modifier.weight(1f).height(itemHeight).graphicsLayer { scaleX = scale; scaleY = scale }
-                        ) {
+                        Surface(onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onSelect(item) }, shape = RoundedCornerShape(corner), color = bg, shadowElevation = if (isSel) 3.dp else 0.dp, modifier = Modifier.weight(1f).height(itemHeight).graphicsLayer { scaleX = scale; scaleY = scale }) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp)) {
                                 Text(labelOf(item), style = MaterialTheme.typography.labelLarge, fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.SemiBold, color = fg, maxLines = maxLines, textAlign = TextAlign.Center)
                             }
@@ -155,55 +117,15 @@ private fun <T> AnimatedCategoryGrid(
 
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -211,11 +133,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import kotlinx.coroutines.launch
-import uniffi.hozoor_core.BellTimeRange
-import uniffi.hozoor_core.ClassGroup
-import uniffi.hozoor_core.Period
-import uniffi.hozoor_core.ScheduleSlot
+import uniffi.hozoor_core.*
 
 private val WEEKDAYS_FA = listOf(0 to "شنبه", 1 to "یکشنبه", 2 to "دوشنبه", 3 to "سه‌شنبه", 4 to "چهارشنبه", 5 to "پنج‌شنبه")
 private val PERIOD_LIST = listOf(Period.FIRST to "زنگ اول", Period.SECOND to "زنگ دوم", Period.THIRD to "زنگ سوم", Period.FOURTH to "زنگ چهارم")
@@ -231,7 +149,6 @@ fun SettingsSheet(
     onClearScheduleSlot: (Int, Period) -> Unit, onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val scope = rememberCoroutineScope()
     var selectedWeekday by remember { mutableIntStateOf(0) }
     var editingBell by remember { mutableStateOf<BellTimeRange?>(null) }
     var pickingSlotPeriod by remember { mutableStateOf<Period?>(null) }
@@ -244,113 +161,94 @@ fun SettingsSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.88f).imePadding().navigationBarsPadding()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("تنظیمات", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                if (sheetState.currentValue != SheetValue.Expanded) {
-                    IconButton(onClick = { scope.launch { sheetState.expand() } }) {
-                        Icon(Icons.Rounded.OpenInFull, "تمام‌صفحه", modifier = Modifier.size(19.dp))
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item(key = "set_title") { Text("تنظیمات", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold) }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                item(key = "set_dyn") {
+                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("رنگ پویا (Dynamic Color)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                                Text("تطبیق رنگ برنامه با تصویر پس‌زمینه گوشی", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Switch(checked = dynamicColorEnabled, onCheckedChange = { onToggleDynamicColor() })
+                        }
                     }
                 }
             }
-
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    item(key = "set_dyn") {
-                        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                            Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Palette, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("رنگ پویا (Dynamic Color)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                                    Text("تطبیق رنگ برنامه با تصویر پس‌زمینه گوشی", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Switch(checked = dynamicColorEnabled, onCheckedChange = { onToggleDynamicColor() })
-                            }
-                        }
+            item(key = "set_teacher") {
+                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("مشخصات دبیر", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
+                        OutlinedTextField(value = teacherName, onValueChange = onTeacherNameChange, label = { Text("نام و نام خانوادگی دبیر") }, leadingIcon = { Icon(Icons.Rounded.Person, null) }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(value = lessonName, onValueChange = onLessonNameChange, label = { Text("نام درس پیش‌فرض (اختیاری)") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
                     }
                 }
-
-                item(key = "set_teacher") {
-                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("مشخصات دبیر", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                            OutlinedTextField(value = teacherName, onValueChange = onTeacherNameChange, label = { Text("نام و نام خانوادگی دبیر") }, leadingIcon = { Icon(Icons.Rounded.Person, null) }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-                            OutlinedTextField(value = lessonName, onValueChange = onLessonNameChange, label = { Text("نام درس پیش‌فرض (اختیاری)") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                }
-
-                item(key = "set_sched") {
-                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("برنامه هفتگی هوشمند", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                                    Text("انتخاب خودکار کلاس و زنگ هنگام باز کردن اپ بر اساس ساعت گوشی", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Switch(checked = autoScheduleEnabled, onCheckedChange = { onToggleAutoSchedule() })
+            }
+            item(key = "set_sched") {
+                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("برنامه هفتگی هوشمند", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                                Text("انتخاب خودکار کلاس و زنگ هنگام باز کردن اپ بر اساس ساعت گوشی", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-
-                            AnimatedVisibility(visible = autoScheduleEnabled) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                        FilledTonalButton(onClick = onApplyScheduleNow, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-                                            Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("تست و اعمال الان", maxLines = 1)
-                                        }
-                                        OutlinedButton(onClick = { showBellTimes = !showBellTimes }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) {
-                                            Icon(Icons.Rounded.Schedule, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(if (showBellTimes) "بستن ساعت‌ها" else "ساعت ۴ زنگ", maxLines = 1)
-                                        }
-                                    }
-
-                                    if (showBellTimes) {
-                                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                bellTimes.forEach { bt ->
-                                                    val pLabel = PERIOD_LIST.find { it.first == bt.period }?.second ?: ""
-                                                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                                                        Text(pLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                                                        Text("${toPersianDigits(bt.startTime)} تا ${toPersianDigits(bt.endTime)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                                                        IconButton(onClick = { editingBell = bt }) { Icon(Icons.Rounded.Edit, "ویرایش ساعت", modifier = Modifier.size(18.dp)) }
-                                                    }
+                            Spacer(Modifier.width(8.dp))
+                            Switch(checked = autoScheduleEnabled, onCheckedChange = { onToggleAutoSchedule() })
+                        }
+                        AnimatedVisibility(visible = autoScheduleEnabled) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    FilledTonalButton(onClick = onApplyScheduleNow, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) { Icon(Icons.Rounded.AutoAwesome, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("تست و اعمال الان", maxLines = 1) }
+                                    OutlinedButton(onClick = { showBellTimes = !showBellTimes }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)) { Icon(Icons.Rounded.Schedule, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text(if (showBellTimes) "بستن ساعت‌ها" else "ساعت ۴ زنگ", maxLines = 1) }
+                                }
+                                if (showBellTimes) {
+                                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            bellTimes.forEach { bt ->
+                                                val pLabel = PERIOD_LIST.find { it.first == bt.period }?.second ?: ""
+                                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                                                    Text(pLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                                                    Text("${toPersianDigits(bt.startTime)} تا ${toPersianDigits(bt.endTime)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                                                    IconButton(onClick = { editingBell = bt }) { Icon(Icons.Rounded.Edit, "ویرایش ساعت", modifier = Modifier.size(18.dp)) }
                                                 }
                                             }
                                         }
                                     }
-
-                                    if (classes.isEmpty()) {
-                                        Text("ابتدا فایل اکسل دانش‌آموزان را وارد کنید.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    } else {
-                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            items(WEEKDAYS_FA) { (wd, label) ->
-                                                val hasSlots = weeklySchedule.any { it.weekday == wd }
-                                                FilterChip(selected = selectedWeekday == wd, onClick = { selectedWeekday = wd }, label = { Text(if (hasSlots) "$label •" else label, fontWeight = if (selectedWeekday == wd) FontWeight.ExtraBold else FontWeight.Medium) })
-                                            }
+                                }
+                                if (classes.isEmpty()) {
+                                    Text("ابتدا فایل اکسل دانش‌آموزان را وارد کنید.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                } else {
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        items(WEEKDAYS_FA) { (wd, label) ->
+                                            val hasSlots = weeklySchedule.any { it.weekday == wd }
+                                            FilterChip(selected = selectedWeekday == wd, onClick = { selectedWeekday = wd }, label = { Text(if (hasSlots) "$label •" else label, fontWeight = if (selectedWeekday == wd) FontWeight.ExtraBold else FontWeight.Medium) })
                                         }
-                                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            PERIOD_LIST.forEach { (period, pLabel) ->
-                                                val slot = weeklySchedule.find { it.weekday == selectedWeekday && it.period == period }
-                                                val bellRange = bellTimes.find { it.period == period }
-                                                Surface(onClick = { pickingSlotPeriod = period }, shape = RoundedCornerShape(14.dp), color = if (slot != null) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                                                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                        Column(modifier = Modifier.weight(1f)) {
-                                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                                                Text(pLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
-                                                                if (bellRange != null) Text("(${toPersianDigits(bellRange.startTime)}-${toPersianDigits(bellRange.endTime)})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                            }
-                                                            if (slot != null) {
-                                                                val matchedCls = classes.find { it.major == slot.major && it.grade == slot.grade && it.section == slot.section }
-                                                                val title = matchedCls?.let { formatClass(it) } ?: "${slot.major} ${slot.grade}"
-                                                                Text(if (slot.lessonName.isNotBlank()) "$title • ${slot.lessonName}" else title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                                                            } else Text("آزاد (برای انتخاب کلاس لمس کنید)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        PERIOD_LIST.forEach { (period, pLabel) ->
+                                            val slot = weeklySchedule.find { it.weekday == selectedWeekday && it.period == period }
+                                            val bellRange = bellTimes.find { it.period == period }
+                                            Surface(onClick = { pickingSlotPeriod = period }, shape = RoundedCornerShape(14.dp), color = if (slot != null) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f) else MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                                                Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                                    Column(modifier = Modifier.weight(1f)) {
+                                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                            Text(pLabel, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                                                            if (bellRange != null) Text("(${toPersianDigits(bellRange.startTime)}-${toPersianDigits(bellRange.endTime)})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                         }
-                                                        if (slot != null) IconButton(onClick = { onClearScheduleSlot(selectedWeekday, period) }) { Icon(Icons.Rounded.Close, "حذف", modifier = Modifier.size(18.dp)) }
+                                                        if (slot != null) {
+                                                            val matchedCls = classes.find { it.major == slot.major && it.grade == slot.grade && it.section == slot.section }
+                                                            val title = matchedCls?.let { formatClass(it) } ?: "${slot.major} ${slot.grade}"
+                                                            Text(if (slot.lessonName.isNotBlank()) "$title • ${slot.lessonName}" else title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+                                                        } else Text("آزاد (برای انتخاب کلاس لمس کنید)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                                     }
+                                                    if (slot != null) IconButton(onClick = { onClearScheduleSlot(selectedWeekday, period) }) { Icon(Icons.Rounded.Close, "حذف", modifier = Modifier.size(18.dp)) }
                                                 }
                                             }
                                         }
@@ -414,27 +312,11 @@ fun SettingsSheet(
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -442,32 +324,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessTimeFilled
-import androidx.compose.material.icons.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -553,37 +412,20 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                         Text("${student.firstName} ${student.lastName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (!isLate) {
-                        TextButton(
-                            onClick = {
-                                val cur = LocalTime.now(); selectedHour = cur.hour; selectedMinute = cur.minute; showManualInput = false
-                                scope.launch { hourState.animateScrollToItem(cur.hour); minState.animateScrollToItem(cur.minute) }
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) { Icon(Icons.Rounded.MyLocation, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(3.dp)); Text("الان", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { val cur = LocalTime.now(); selectedHour = cur.hour; selectedMinute = cur.minute; showManualInput = false; scope.launch { hourState.animateScrollToItem(cur.hour); minState.animateScrollToItem(cur.minute) } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                            Icon(Icons.Rounded.MyLocation, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(3.dp)); Text("الان", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-
                 Spacer(Modifier.height(10.dp))
-
-                Surface(
-                    onClick = {
-                        manualMinText = selectedLateMin.toString()
-                        manualHourText = String.format(Locale.US, "%02d", selectedHour)
-                        manualClockMinText = String.format(Locale.US, "%02d", selectedMinute)
-                        showManualInput = !showManualInput
-                    },
-                    shape = RoundedCornerShape(20.dp), color = accent.copy(alpha = 0.15f), border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f))
-                ) {
+                Surface(onClick = { manualMinText = selectedLateMin.toString(); manualHourText = String.format(Locale.US, "%02d", selectedHour); manualClockMinText = String.format(Locale.US, "%02d", selectedMinute); showManualInput = !showManualInput }, shape = RoundedCornerShape(20.dp), color = accent.copy(alpha = 0.15f), border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f))) {
                     Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AccessTimeFilled, null, tint = accent, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Rounded.AccessTimeFilled, null, tint = accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                         Text(if (isLate) "${toPersianDigits(liveLateMin.toString())} دقیقه تأخیر" else toPersianDigits(liveClock), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.Rounded.Edit, "ورود دستی", tint = accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp)); Icon(Icons.Rounded.Edit, "ورود دستی", tint = accent, modifier = Modifier.size(16.dp))
                     }
                 }
                 Text(if (showManualInput) "عدد دلخواه را بنویسید و «اعمال» یا «ثبت» را بزنید" else "برای وارد کردن دستی، روی عدد بالا بزنید", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
-
                 if (isLate) {
                     Spacer(Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -591,21 +433,13 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                             val isSel = liveLateMin == preset
                             val pBg by animateColorAsState(if (isSel) accent else MaterialTheme.colorScheme.surfaceContainer, label = "pBg")
                             val pFg by animateColorAsState(if (isSel) onAccent else MaterialTheme.colorScheme.onSurfaceVariant, label = "pFg")
-                            Surface(
-                                onClick = {
-                                    selectedLateMin = preset; manualMinText = preset.toString()
-                                    if (!showManualInput) scope.launch { lateWheelState.animateScrollToItem(preset - 1) }
-                                },
-                                shape = RoundedCornerShape(12.dp), color = pBg,
-                                border = if (!isSel) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-                                modifier = Modifier.weight(1f).height(34.dp)
-                            ) { Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = pFg) } }
+                            Surface(onClick = { selectedLateMin = preset; manualMinText = preset.toString(); if (!showManualInput) scope.launch { lateWheelState.animateScrollToItem(preset - 1) } }, shape = RoundedCornerShape(12.dp), color = pBg, border = if (!isSel) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null, modifier = Modifier.weight(1f).height(34.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = pFg) }
+                            }
                         }
                     }
                 }
-
                 Spacer(Modifier.height(8.dp))
-
                 Surface(shape = RoundedCornerShape(24.dp), color = wheelBg, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().height(172.dp)) {
                     Crossfade(targetState = showManualInput, animationSpec = tween(140), label = "wmCross") { manual ->
                         if (manual) {
@@ -633,9 +467,7 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                                 }
                             }
                         } else if (isLate) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                ExpressiveWheelColumn(120, 1, lateWheelState, itemH, 168.dp, accent, wheelBg, { "${toPersianDigits(it.toString())} دقیقه" }) { selectedLateMin = it }
-                            }
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ExpressiveWheelColumn(120, 1, lateWheelState, itemH, 168.dp, accent, wheelBg, { "${toPersianDigits(it.toString())} دقیقه" }) { selectedLateMin = it } }
                         } else {
                             Column(modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -648,10 +480,7 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                                     Row(modifier = Modifier.fillMaxWidth().height(itemH * 3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                         ExpressiveWheelColumn(24, 0, hourState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format(Locale.US, "%02d", it)) }) { selectedHour = it }
                                         Box(modifier = Modifier.width(28.dp).height(itemH * 3), contentAlignment = Alignment.Center) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Box(Modifier.size(7.dp).background(accent, CircleShape))
-                                                Box(Modifier.size(7.dp).background(accent, CircleShape))
-                                            }
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(7.dp).background(accent, CircleShape)); Box(Modifier.size(7.dp).background(accent, CircleShape)) }
                                         }
                                         ExpressiveWheelColumn(60, 0, minState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format(Locale.US, "%02d", it)) }) { selectedMinute = it }
                                     }
@@ -660,7 +489,6 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                         }
                     }
                 }
-
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                     reasons.forEach { r -> FilterChip(selected = note == r, onClick = { note = if (note == r) "" else r }, label = { Text(r, style = MaterialTheme.typography.labelSmall) }) }
@@ -670,11 +498,9 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                 Spacer(Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(0.85f)) { Text("لغو") }
-                    Button(
-                        onClick = { onConfirm(if (isLate) liveLateMin.toString() else liveClock, note); onDismiss() },
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
-                        modifier = Modifier.weight(1.45f)
-                    ) { Text(if (isLate) "ثبت ${toPersianDigits(liveLateMin.toString())} دقیقه تأخیر" else "ثبت خروج ${toPersianDigits(liveClock)}", fontWeight = FontWeight.ExtraBold) }
+                    Button(onClick = { onConfirm(if (isLate) liveLateMin.toString() else liveClock, note); onDismiss() }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent), modifier = Modifier.weight(1.45f)) {
+                        Text(if (isLate) "ثبت ${toPersianDigits(liveLateMin.toString())} دقیقه تأخیر" else "ثبت خروج ${toPersianDigits(liveClock)}", fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
@@ -687,13 +513,8 @@ private fun ExpressiveWheelColumn(count: Int, startFrom: Int, listState: LazyLis
     val fling = rememberSnapFlingBehavior(lazyListState = listState)
     val haptic = LocalHapticFeedback.current
     var initialized by remember { mutableStateOf(false) }
-
     val currentIdx by remember { derivedStateOf { (listState.firstVisibleItemIndex + if (listState.firstVisibleItemScrollOffset >= halfPx) 1 else 0).coerceIn(0, count - 1) } }
-    LaunchedEffect(currentIdx) {
-        onValueChange(startFrom + currentIdx)
-        if (initialized) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        else initialized = true
-    }
+    LaunchedEffect(currentIdx) { onValueChange(startFrom + currentIdx); if (initialized) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) else initialized = true }
 
     Box(modifier = Modifier.width(wheelWidth).height(itemH * 3), contentAlignment = Alignment.Center) {
         Surface(shape = RoundedCornerShape(16.dp), color = accent.copy(alpha = 0.16f), border = BorderStroke(1.8.dp, accent), modifier = Modifier.fillMaxWidth().height(itemH)) {}
@@ -718,43 +539,17 @@ private fun ExpressiveWheelColumn(count: Int, startFrom: Int, listState: LazyLis
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.Grade
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Sms
-import androidx.compose.material.icons.rounded.VerifiedUser
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -772,9 +567,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ir.hozoor.app.ui.theme.StatusColors
 import ir.hozoor.app.ui.theme.VazirmatnFontFamily
-import uniffi.hozoor_core.AttendanceStatus
-import uniffi.hozoor_core.Period
-import uniffi.hozoor_core.StudentAttendanceRow
+import uniffi.hozoor_core.*
 
 @Suppress("DEPRECATION")
 private val PeriodDotTextStyle = TextStyle(
@@ -795,11 +588,7 @@ fun StudentAttendanceCard(
     val accentColor by animateColorAsState(statusPrimaryColor(student.currentStatus), spring(stiffness = Spring.StiffnessMediumLow), label = "acc")
     val activeIdx = when (selectedPeriod) { Period.FIRST -> 0; Period.SECOND -> 1; Period.THIRD -> 2; Period.FOURTH -> 3 }
 
-    Surface(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-        shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.45f)), shadowElevation = 2.dp, tonalElevation = 2.dp
-    ) {
+    Surface(modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, border = BorderStroke(1.2.dp, accentColor.copy(alpha = 0.45f)), shadowElevation = 2.dp, tonalElevation = 2.dp) {
         Column(modifier = Modifier.padding(13.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Surface(shape = CircleShape, color = accentColor.copy(alpha = 0.14f), border = BorderStroke(2.dp, accentColor), modifier = Modifier.size(36.dp)) {
@@ -828,21 +617,16 @@ fun StudentAttendanceCard(
                     }
                 }
             }
-
             val showTimedBanner = student.currentStatus == AttendanceStatus.LEFT_CLASS || (student.currentStatus == AttendanceStatus.LATE && (student.eventTime.isNotBlank() || student.note.isNotBlank()))
             AnimatedVisibility(visible = showTimedBanner) {
                 val isLateBanner = student.currentStatus == AttendanceStatus.LATE
                 val bColor = if (isLateBanner) StatusColors.Late else StatusColors.LeftClass
                 Surface(onClick = { onRequestTimedStatus(student.currentStatus) }, shape = RoundedCornerShape(12.dp), color = bColor.copy(alpha = 0.14f), border = BorderStroke(1.dp, bColor.copy(alpha = 0.5f)), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
                     Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (isLateBanner) Icons.Rounded.Schedule else Icons.Rounded.DirectionsRun, null, tint = bColor, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(if (isLateBanner) Icons.Rounded.Schedule else Icons.Rounded.DirectionsRun, null, tint = bColor, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
                         val info = buildString {
-                            if (isLateBanner) {
-                                when { student.eventTime.isBlank() -> append("تأخیر"); student.eventTime.contains(":") -> append("تأخیر ساعت ${toPersianDigits(student.eventTime)}"); else -> append("تأخیر ${toPersianDigits(student.eventTime)} دقیقه") }
-                            } else {
-                                append("خروج از کلاس"); if (student.eventTime.isNotBlank()) append(" ساعت ${toPersianDigits(student.eventTime)}")
-                            }
+                            if (isLateBanner) { when { student.eventTime.isBlank() -> append("تأخیر"); student.eventTime.contains(":") -> append("تأخیر ساعت ${toPersianDigits(student.eventTime)}"); else -> append("تأخیر ${toPersianDigits(student.eventTime)} دقیقه") } }
+                            else { append("خروج از کلاس"); if (student.eventTime.isNotBlank()) append(" ساعت ${toPersianDigits(student.eventTime)}") }
                             if (student.note.isNotBlank()) append(" (${student.note})")
                         }
                         Text(info, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
@@ -850,7 +634,6 @@ fun StudentAttendanceCard(
                     }
                 }
             }
-
             Spacer(Modifier.height(10.dp))
             Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                 Row(modifier = Modifier.fillMaxWidth().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -861,7 +644,6 @@ fun StudentAttendanceCard(
                     AnimatedStatusPill("خروج", Icons.Rounded.DirectionsRun, student.currentStatus == AttendanceStatus.LEFT_CLASS, StatusColors.LeftClass, StatusColors.OnLeftClass, Modifier.weight(1f)) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onRequestTimedStatus(AttendanceStatus.LEFT_CLASS) }
                 }
             }
-
             Spacer(Modifier.height(9.dp))
             val canNotify = student.currentStatus in listOf(AttendanceStatus.ABSENT, AttendanceStatus.LATE, AttendanceStatus.LEFT_CLASS)
             val notifyLabel = when (student.currentStatus) { AttendanceStatus.LATE -> "پیام تأخیر"; AttendanceStatus.LEFT_CLASS -> "پیام خروج"; else -> "پیام غیبت" }
@@ -883,8 +665,7 @@ private fun AnimatedStatusPill(label: String, icon: ImageVector, selected: Boole
     val corner by animateDpAsState(if (selected) 20.dp else 10.dp, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "sCr")
     val scale by animateFloatAsState(if (selected) 1.04f else 0.96f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "sSc")
     Column(modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale }.clip(RoundedCornerShape(corner)).background(bg).clickable(onClick = onClick).padding(vertical = 6.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(icon, label, tint = fg, modifier = Modifier.size(15.dp))
-        Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold, color = fg, maxLines = 1, softWrap = false)
+        Icon(icon, label, tint = fg, modifier = Modifier.size(15.dp)); Text(label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold, color = fg, maxLines = 1, softWrap = false)
     }
 }
 
@@ -893,8 +674,7 @@ private fun ActionPill(label: String, icon: ImageVector, enabled: Boolean, bg: C
     val aBg by animateColorAsState(if (enabled) bg else MaterialTheme.colorScheme.surfaceContainer, label = "aBg")
     val aFg by animateColorAsState(if (enabled) fg else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f), label = "aFg")
     Row(modifier = modifier.clip(RoundedCornerShape(13.dp)).background(aBg).clickable(enabled = enabled, onClick = onClick).padding(vertical = 7.dp, horizontal = 6.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, label, tint = aFg, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = aFg, maxLines = 1)
+        Icon(icon, label, tint = aFg, modifier = Modifier.size(15.dp)); Spacer(Modifier.width(4.dp)); Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = aFg, maxLines = 1)
     }
 }
 
@@ -913,31 +693,13 @@ fun toPersianDigits(input: String): String { val fa = charArrayOf('۰', '۱', '�
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -1000,33 +762,15 @@ fun JalaliDatePickerDialog(initialYear: Int, initialMonth: Int, selectedIso: Str
 ''',
     'android-app/app/src/main/java/ir/hozoor/app/ui/components/StudentEditDialog.kt': r'''package ir.hozoor.app.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.EventNote
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -1042,7 +786,6 @@ fun StudentEditDialog(editingStudent: StudentAttendanceRow?, onSave: (String, St
     var father by remember { mutableStateOf(editingStudent?.fatherName.orEmpty()) }
     var nid by remember { mutableStateOf(editingStudent?.nationalId.orEmpty()) }
     var mobile by remember { mutableStateOf(editingStudent?.mobile.orEmpty()) }
-
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1066,17 +809,12 @@ fun QuickGradeDialog(studentName: String, categories: List<GradeCategory>, initi
     var catId by remember { mutableLongStateOf(initialCategoryId.takeIf { it > 0 } ?: categories.firstOrNull()?.id ?: 0L) }
     var score by remember { mutableStateOf(initialScore) }
     var note by remember { mutableStateOf(initialNote) }
-
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("ثبت نمره", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
                 Text(studentName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                if (categories.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(categories, key = { it.id }) { cat -> FilterChip(selected = cat.id == catId, onClick = { catId = cat.id }, label = { Text(cat.name) }) }
-                    }
-                }
+                if (categories.isNotEmpty()) { LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { items(categories, key = { it.id }) { cat -> FilterChip(selected = cat.id == catId, onClick = { catId = cat.id }, label = { Text(cat.name) }) } } }
                 OutlinedTextField(value = score, onValueChange = { score = it }, label = { Text("نمره (مثلاً ۱۹.۵ یا شایسته)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("توضیح اختیاری") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1092,23 +830,16 @@ fun QuickGradeDialog(studentName: String, categories: List<GradeCategory>, initi
 fun SessionNoteDialog(classTitle: String, dateAndPeriod: String, lastSessionHint: String, initialTopic: String, initialHomework: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
     var topic by remember(initialTopic) { mutableStateOf(initialTopic) }
     var homework by remember(initialHomework) { mutableStateOf(initialHomework) }
-
     Dialog(onDismissRequest = onDismiss) {
         Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, tonalElevation = 6.dp) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.EventNote, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp))
-                    Column {
-                        Text("سرفصل تدریس و یادداشت جلسه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                        Text("$classTitle • $dateAndPeriod", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
+                    Column { Text("سرفصل تدریس و یادداشت جلسه", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold); Text("$classTitle • $dateAndPeriod", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
                 if (lastSessionHint.isNotBlank()) {
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp))
-                            Text(lastSessionHint, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
+                        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp)); Text(lastSessionHint, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer) }
                     }
                 }
                 OutlinedTextField(value = topic, onValueChange = { topic = it }, label = { Text("سرفصل تدریس امروز (مثلاً تا صفحه ۴۸ / پودمان ۲)") }, minLines = 2, maxLines = 4, shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth())
@@ -1126,64 +857,33 @@ fun SessionNoteDialog(classTitle: String, dateAndPeriod: String, lastSessionHint
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DoneAll
-import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import uniffi.hozoor_core.Period
 
-/**
- * نوار ابزار شناور Material 3 Expressive با ظاهر یکسان (قرص رنگی + دکمه گرد آپلود)
- * ولی با لمس کاملاً استاندارد 48dp و فاصله ایمن از نوار ژست شیائومی/سامسونگ (پاسخگویی در لمس اول!)
- */
+/** دقیقاً در جای قبلی پایین صفحه (بدون پدینگ اضافی تکراری) با لمس استاندارد 48dp */
 @Composable
 fun ExpressiveAttendanceToolbar(
     selectedPeriod: Period, onResetAllPresent: () -> Unit, onCopyFromPrevious: () -> Unit,
     onAddStudent: () -> Unit, onOpenExportSheet: () -> Unit, onImportFile: () -> Unit, modifier: Modifier = Modifier
 ) {
-    Row(
-        modifier = modifier.navigationBarsPadding(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            shadowElevation = 6.dp,
-            tonalElevation = 4.dp
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shadowElevation = 6.dp, tonalElevation = 4.dp) {
+            Row(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 IconButton(onClick = onResetAllPresent) { Icon(Icons.Rounded.DoneAll, "همه حاضر") }
                 IconButton(onClick = onCopyFromPrevious, enabled = selectedPeriod != Period.FIRST) { Icon(Icons.Rounded.ContentCopy, "کپی زنگ قبل") }
                 IconButton(onClick = onAddStudent) { Icon(Icons.Rounded.PersonAdd, "افزودن دانش‌آموز") }
                 IconButton(onClick = onOpenExportSheet) { Icon(Icons.Rounded.Share, "مرکز ارسال، مخاطبین و پشتیبان") }
             }
         }
-        FloatingActionButton(
-            onClick = onImportFile,
-            shape = CircleShape,
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary
-        ) {
+        FloatingActionButton(onClick = onImportFile, shape = CircleShape, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
             Icon(Icons.Rounded.UploadFile, "ورود اکسل یا CSV")
         }
     }
@@ -1191,87 +891,27 @@ fun ExpressiveAttendanceToolbar(
 ''',
     'android-app/app/src/main/java/ir/hozoor/app/ui/components/ExportAndReportSheet.kt': r'''package ir.hozoor.app.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.BookmarkAdd
-import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Contacts
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Grade
-import androidx.compose.material.icons.rounded.OpenInFull
-import androidx.compose.material.icons.rounded.Phone
-import androidx.compose.material.icons.rounded.Restore
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Send
-import androidx.compose.material.icons.rounded.Sms
-import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import kotlinx.coroutines.launch
-import uniffi.hozoor_core.AttendanceStatus
-import uniffi.hozoor_core.BackupStats
-import uniffi.hozoor_core.GradeCategory
-import uniffi.hozoor_core.PeriodSummary
-import uniffi.hozoor_core.PrincipalReportBundle
-import uniffi.hozoor_core.SavedContact
-import uniffi.hozoor_core.StudentAttendanceRow
+import uniffi.hozoor_core.*
 
 /**
- * پنل نیمه‌باز و قابل تمام‌صفحه‌شدن بدون گلیچ:
- * - ارتفاع ثابت fillMaxHeight(0.94f) از فریم صفر تا انیمیشن بازشدن و انکرها هرگز خراب نشوند
- * - استفاده از LazyColumn برای هماهنگی کامل با NestedScrollِ ModalBottomSheet (اسکرول روان و کشیدن نرم تا تمام‌صفحه)
+ * پنل نیمه‌باز استاندارد بدون دکمه مزاحم تمام‌صفحه و بدون پرش در انتهای اسکرول:
+ * LazyColumn مستقیم درون ModalBottomSheet می‌نشیند تا بدون تداخل با Insets سیستم،
+ * هم نیمه‌باز طبیعی بماند و هم تا انتهای لیست نرم و بدون پرش اسکرول شود.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -1288,7 +928,6 @@ fun ExportAndReportSheet(
     onSaveBackupToDevice: () -> Unit, onShareBackupJson: () -> Unit, onRestoreBackupJson: () -> Unit, onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    val scope = rememberCoroutineScope()
     var msgMode by remember { mutableIntStateOf(0) }
     var editableText by remember { mutableStateOf("") }
     var contactLabel by remember(recipientName) { mutableStateOf(recipientName.ifBlank { "مدیر" }) }
@@ -1303,167 +942,145 @@ fun ExportAndReportSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
-        Column(modifier = Modifier.fillMaxWidth().fillMaxHeight(0.94f).imePadding().navigationBarsPadding()) {
-            // هدر ثابت پنل با دکمه یک‌کلیکی تمام‌صفحه کردن در حالت نیمه‌باز
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("مرکز ارسال، مخاطبین و خروجی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                if (sheetState.currentValue != SheetValue.Expanded) {
-                    IconButton(onClick = { scope.launch { sheetState.expand() } }) {
-                        Icon(Icons.Rounded.OpenInFull, "تمام‌صفحه", modifier = Modifier.size(19.dp))
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item(key = "hdr") {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("مرکز ارسال، مخاطبین و خروجی", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
+                    if (report == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            }
+
+            if (!feedbackMessage.isNullOrBlank()) {
+                item(key = "fb") {
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
+                        Text(feedbackMessage, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(10.dp))
                     }
                 }
             }
 
-            if (report == null) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp))
+            item(key = "recipient") {
+                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("گیرنده پیام", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                            FilledTonalButton(onClick = onPickPhoneContact, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+                                Icon(Icons.Rounded.Contacts, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("از مخاطبین گوشی", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                        if (savedContacts.isNotEmpty()) {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                items(savedContacts, key = { it.id }) { c ->
+                                    InputChip(
+                                        selected = c.phone == recipientPhone,
+                                        onClick = { onSelectSavedContact(c) },
+                                        label = { Text("${c.name} (${toPersianDigits(c.phone.takeLast(4))})") },
+                                        trailingIcon = { IconButton(onClick = { onDeleteSavedContact(c.id) }, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Close, "حذف مخاطب", modifier = Modifier.size(16.dp)) } }
+                                    )
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(value = recipientPhone, onValueChange = onRecipientPhoneChange, label = { Text("شماره گیرنده") }, placeholder = { Text("0917xxxxxxx") }, leadingIcon = { Icon(Icons.Rounded.Phone, null) }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1.3f))
+                            OutlinedTextField(value = contactLabel, onValueChange = { contactLabel = it }, label = { Text("نام") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(0.8f))
+                            IconButton(onClick = { onSaveCurrentContact(contactLabel, recipientPhone) }) { Icon(Icons.Rounded.BookmarkAdd, "ذخیره مخاطب", tint = MaterialTheme.colorScheme.primary) }
+                        }
+                    }
+                }
             }
 
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 36.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (!feedbackMessage.isNullOrBlank()) {
-                    item(key = "fb") {
-                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
-                            Text(feedbackMessage, color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, modifier = Modifier.padding(10.dp))
-                        }
+            item(key = "modes") {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = !wholeSchool, onClick = { onToggleWholeSchool(false); msgMode = 0 }, label = { Text("کلاس فعلی") })
+                        FilterChip(selected = wholeSchool, onClick = { onToggleWholeSchool(true); msgMode = 0 }, label = { Text("کل کلاس‌ها") })
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        item { FilterChip(selected = msgMode == 0, onClick = { msgMode = 0 }, label = { Text("گزارش کامل روز") }) }
+                        item { FilterChip(selected = msgMode == 1, onClick = { msgMode = 1 }, label = { Text("پیامک فشرده روز") }) }
+                        item { FilterChip(selected = msgMode == 2, onClick = { onLoadPeriodGroupMessage(AttendanceStatus.ABSENT) { msgMode = 2; editableText = it } }, label = { Text("غیبت این زنگ (${toPersianDigits(summary.absent.toString())})") }) }
+                        item { FilterChip(selected = msgMode == 3, onClick = { onLoadPeriodGroupMessage(AttendanceStatus.LATE) { msgMode = 3; editableText = it } }, label = { Text("تأخیر (${toPersianDigits(summary.late.toString())})") }) }
+                        item { FilterChip(selected = msgMode == 4, onClick = { onLoadPeriodGroupMessage(AttendanceStatus.LEFT_CLASS) { msgMode = 4; editableText = it } }, label = { Text("خروج از کلاس (${toPersianDigits(summary.leftClass.toString())})") }) }
                     }
                 }
+            }
 
-                item(key = "recipient") {
-                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("گیرنده پیام", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
-                                FilledTonalButton(onClick = onPickPhoneContact, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
-                                    Icon(Icons.Rounded.Contacts, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("از مخاطبین گوشی", style = MaterialTheme.typography.labelMedium)
-                                }
-                            }
-                            if (savedContacts.isNotEmpty()) {
-                                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    items(savedContacts, key = { it.id }) { c ->
-                                        InputChip(
-                                            selected = c.phone == recipientPhone,
-                                            onClick = { onSelectSavedContact(c) },
-                                            label = { Text("${c.name} (${toPersianDigits(c.phone.takeLast(4))})") },
-                                            trailingIcon = {
-                                                IconButton(onClick = { onDeleteSavedContact(c.id) }, modifier = Modifier.size(32.dp)) {
-                                                    Icon(Icons.Rounded.Close, "حذف مخاطب", modifier = Modifier.size(16.dp))
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(value = recipientPhone, onValueChange = onRecipientPhoneChange, label = { Text("شماره گیرنده") }, placeholder = { Text("0917xxxxxxx") }, leadingIcon = { Icon(Icons.Rounded.Phone, null) }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(1.3f))
-                                OutlinedTextField(value = contactLabel, onValueChange = { contactLabel = it }, label = { Text("نام") }, singleLine = true, shape = RoundedCornerShape(14.dp), modifier = Modifier.weight(0.8f))
-                                IconButton(onClick = { onSaveCurrentContact(contactLabel, recipientPhone) }) { Icon(Icons.Rounded.BookmarkAdd, "ذخیره مخاطب", tint = MaterialTheme.colorScheme.primary) }
-                            }
-                        }
+            item(key = "msg_editor") {
+                OutlinedTextField(value = editableText, onValueChange = { editableText = it }, label = { Text("متن آماده ارسال (قابل ویرایش دستی)") }, minLines = 3, maxLines = 40, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth())
+            }
+
+            item(key = "send_btns") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Button(onClick = { onSendSms(recipientPhone, editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { Icon(Icons.Rounded.Sms, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("پیامک عادی", maxLines = 1) }
+                        Button(onClick = { onSendWhatsApp(recipientPhone, editableText) }, enabled = editableText.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A), contentColor = Color.White), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { Icon(Icons.Rounded.Chat, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("واتساپ", maxLines = 1) }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilledTonalButton(onClick = { onShareText(editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(1.3f)) { Icon(Icons.Rounded.Send, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("شاد / ایتا / بله / سایر") }
+                        OutlinedButton(onClick = { onCopyText(editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(0.7f)) { Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("کپی") }
                     }
                 }
+            }
 
-                item(key = "modes") {
+            if (flaggedStudents.isNotEmpty()) {
+                item(key = "parents_hdr") {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilterChip(selected = !wholeSchool, onClick = { onToggleWholeSchool(false); msgMode = 0 }, label = { Text("کلاس فعلی") })
-                            FilterChip(selected = wholeSchool, onClick = { onToggleWholeSchool(true); msgMode = 0 }, label = { Text("کل کلاس‌ها") })
-                        }
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            item { FilterChip(selected = msgMode == 0, onClick = { msgMode = 0 }, label = { Text("گزارش کامل روز") }) }
-                            item { FilterChip(selected = msgMode == 1, onClick = { msgMode = 1 }, label = { Text("پیامک فشرده روز") }) }
-                            item { FilterChip(selected = msgMode == 2, onClick = { onLoadPeriodGroupMessage(AttendanceStatus.ABSENT) { msgMode = 2; editableText = it } }, label = { Text("غیبت این زنگ (${toPersianDigits(summary.absent.toString())})") }) }
-                            item { FilterChip(selected = msgMode == 3, onClick = { onLoadPeriodGroupMessage(AttendanceStatus.LATE) { msgMode = 3; editableText = it } }, label = { Text("تأخیر (${toPersianDigits(summary.late.toString())})") }) }
-                            item { FilterChip(selected = msgMode == 4, onClick = { onLoadPeriodGroupMessage(AttendanceStatus.LEFT_CLASS) { msgMode = 4; editableText = it } }, label = { Text("خروج از کلاس (${toPersianDigits(summary.leftClass.toString())})") }) }
-                        }
+                        HorizontalDivider()
+                        Text("اطلاع‌رسانی مستقیم به اولیا (${toPersianDigits(flaggedStudents.size.toString())} نفر)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
                     }
                 }
-
-                item(key = "msg_editor") {
-                    // بدون maxLines محدود تا اسکرول داخلی کادر با اسکرول LazyColumn تداخل نکند
-                    OutlinedTextField(
-                        value = editableText, onValueChange = { editableText = it },
-                        label = { Text("متن آماده ارسال (قابل ویرایش دستی)") },
-                        minLines = 3, maxLines = 40,
-                        shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth()
-                    )
-                }
-
-                item(key = "send_btns") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Button(onClick = { onSendSms(recipientPhone, editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { Icon(Icons.Rounded.Sms, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("پیامک عادی", maxLines = 1) }
-                            Button(onClick = { onSendWhatsApp(recipientPhone, editableText) }, enabled = editableText.isNotBlank(), colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A), contentColor = Color.White), modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)) { Icon(Icons.Rounded.Chat, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("واتساپ", maxLines = 1) }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            FilledTonalButton(onClick = { onShareText(editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(1.3f)) { Icon(Icons.Rounded.Send, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("شاد / ایتا / بله / سایر") }
-                            OutlinedButton(onClick = { onCopyText(editableText) }, enabled = editableText.isNotBlank(), modifier = Modifier.weight(0.7f)) { Icon(Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("کپی") }
-                        }
-                    }
-                }
-
-                if (flaggedStudents.isNotEmpty()) {
-                    item(key = "parents_hdr") {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            HorizontalDivider()
-                            Text("اطلاع‌رسانی مستقیم به اولیا (${toPersianDigits(flaggedStudents.size.toString())} نفر)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                        }
-                    }
-                    items(flaggedStudents, key = { "p_${it.studentId}" }) { st ->
-                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
-                            Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("${st.firstName} ${st.lastName}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                    val sub = when {
-                                        st.currentStatus == AttendanceStatus.LEFT_CLASS && st.eventTime.isNotBlank() -> "خروج ساعت ${toPersianDigits(st.eventTime)}"
-                                        st.currentStatus == AttendanceStatus.LATE && st.eventTime.contains(":") -> "تأخیر ساعت ${toPersianDigits(st.eventTime)}"
-                                        st.currentStatus == AttendanceStatus.LATE && st.eventTime.isNotBlank() -> "تأخیر ${toPersianDigits(st.eventTime)} دقیقه"
-                                        else -> statusLabelFa(st.currentStatus)
-                                    }
-                                    Text(sub, style = MaterialTheme.typography.labelSmall, color = statusPrimaryColor(st.currentStatus))
+                items(flaggedStudents, key = { "p_${it.studentId}" }) { st ->
+                    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
+                        Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${st.firstName} ${st.lastName}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                val sub = when {
+                                    st.currentStatus == AttendanceStatus.LEFT_CLASS && st.eventTime.isNotBlank() -> "خروج ساعت ${toPersianDigits(st.eventTime)}"
+                                    st.currentStatus == AttendanceStatus.LATE && st.eventTime.contains(":") -> "تأخیر ساعت ${toPersianDigits(st.eventTime)}"
+                                    st.currentStatus == AttendanceStatus.LATE && st.eventTime.isNotBlank() -> "تأخیر ${toPersianDigits(st.eventTime)} دقیقه"
+                                    else -> statusLabelFa(st.currentStatus)
                                 }
-                                IconButton(onClick = { onNotifyParentSms(st) }) { Icon(Icons.Rounded.Sms, "پیامک ولی", tint = MaterialTheme.colorScheme.primary) }
-                                IconButton(onClick = { onNotifyParentWhatsApp(st) }) { Icon(Icons.Rounded.Chat, "واتساپ ولی", tint = Color(0xFF16A34A)) }
+                                Text(sub, style = MaterialTheme.typography.labelSmall, color = statusPrimaryColor(st.currentStatus))
                             }
+                            IconButton(onClick = { onNotifyParentSms(st) }) { Icon(Icons.Rounded.Sms, "پیامک ولی", tint = MaterialTheme.colorScheme.primary) }
+                            IconButton(onClick = { onNotifyParentWhatsApp(st) }) { Icon(Icons.Rounded.Chat, "واتساپ ولی", tint = Color(0xFF16A34A)) }
                         }
                     }
                 }
+            }
 
-                item(key = "exports") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HorizontalDivider()
-                        Text("خروجی اکسل و CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilledTonalButton(onClick = onExportDailyExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل حضور") }
-                            FilledTonalButton(onClick = { showGradeExportPicker = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل نمرات") }
-                        }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = onExportCsv, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Description, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("فایل CSV") }
-                            OutlinedButton(onClick = onExportTemplateExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("نمونه اکسل") }
-                        }
+            item(key = "exports") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HorizontalDivider()
+                    Text("خروجی اکسل و CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = onExportDailyExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل حضور") }
+                        FilledTonalButton(onClick = { showGradeExportPicker = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل نمرات") }
+                    }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onExportCsv, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Description, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("فایل CSV") }
+                        OutlinedButton(onClick = onExportTemplateExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("نمونه اکسل") }
                     }
                 }
+            }
 
-                item(key = "backup") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        HorizontalDivider()
-                        Text("پشتیبان‌گیری کلی (دانش‌آموزان، حضور، نمرات، یادداشت‌ها و برنامه)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        if (backupStats != null) {
-                            Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                                Text(
-                                    text = "${toPersianDigits(backupStats.studentsCount.toString())} دانش‌آموز • ${toPersianDigits(backupStats.attendanceCount.toString())} حضور • ${toPersianDigits(backupStats.gradesCount.toString())} نمره • ${toPersianDigits(backupStats.notesCount.toString())} یادداشت",
-                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp)
-                                )
-                            }
+            item(key = "backup") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    HorizontalDivider()
+                    Text("پشتیبان‌گیری کلی (دانش‌آموزان، حضور، نمرات، یادداشت‌ها و برنامه)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    if (backupStats != null) {
+                        Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                            Text("${toPersianDigits(backupStats.studentsCount.toString())} دانش‌آموز • ${toPersianDigits(backupStats.attendanceCount.toString())} حضور • ${toPersianDigits(backupStats.gradesCount.toString())} نمره • ${toPersianDigits(backupStats.notesCount.toString())} یادداشت", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp))
                         }
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = onSaveBackupToDevice, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Save, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("ذخیره در گوشی") }
-                            FilledTonalButton(onClick = onShareBackupJson, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Backup, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("ارسال پشتیبان") }
-                        }
-                        OutlinedButton(onClick = onRestoreBackupJson, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Restore, null); Spacer(Modifier.width(6.dp)); Text("بازیابی کامل از پشتیبان JSON") }
                     }
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = onSaveBackupToDevice, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Save, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("ذخیره در گوشی") }
+                        FilledTonalButton(onClick = onShareBackupJson, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Backup, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("ارسال پشتیبان") }
+                    }
+                    OutlinedButton(onClick = onRestoreBackupJson, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Restore, null); Spacer(Modifier.width(6.dp)); Text("بازیابی کامل از پشتیبان JSON") }
                 }
             }
         }
@@ -1475,10 +1092,7 @@ fun ExportAndReportSheet(
                 Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Grade, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp))
-                        Column {
-                            Text("خروجی اکسل نمرات", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                            Text("کل عناوین یا یک عنوان مشخص را انتخاب کنید", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Column { Text("خروجی اکسل نمرات", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold); Text("کل عناوین یا یک عنوان مشخص را انتخاب کنید", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                     Button(onClick = { showGradeExportPicker = false; onExportGradebookByCategory(0L) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                         Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("اکسل کل (همه عناوین)", fontWeight = FontWeight.ExtraBold)
@@ -1508,43 +1122,13 @@ fun statusLabelFa(st: AttendanceStatus): String = when (st) {
 ''',
     'android-app/app/src/main/java/ir/hozoor/app/ui/screens/GradebookScreen.kt': r'''package ir.hozoor.app.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Grade
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -1587,12 +1171,8 @@ fun GradebookContent(
                         items(categories, key = { it.id }) { cat -> FilterChip(selected = cat.id == selectedCategoryId, onClick = { onSelectCategory(cat.id) }, label = { Text(cat.name, fontWeight = if (cat.id == selectedCategoryId) FontWeight.ExtraBold else FontWeight.Medium) }) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        FilledTonalButton(onClick = { onExportGradebookByCategory(selectedCategoryId) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("اکسل نمره", maxLines = 1)
-                        }
-                        OutlinedButton(onClick = { onExportGradebookByCategory(0L) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("اکسل کل", maxLines = 1)
-                        }
+                        FilledTonalButton(onClick = { onExportGradebookByCategory(selectedCategoryId) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("اکسل نمره", maxLines = 1) }
+                        OutlinedButton(onClick = { onExportGradebookByCategory(0L) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("اکسل کل", maxLines = 1) }
                         if (categories.size > 1 && selectedCategoryId > 0) IconButton(onClick = { onDeleteCategory(selectedCategoryId) }) { Icon(Icons.Rounded.Delete, "حذف عنوان", tint = MaterialTheme.colorScheme.error) }
                     }
                 }
@@ -1637,67 +1217,23 @@ fun GradebookContent(
 ''',
     'android-app/app/src/main/java/ir/hozoor/app/ui/screens/MonthlyReportScreen.kt': r'''package ir.hozoor.app.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteSweep
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Sort
-import androidx.compose.material.icons.rounded.TableChart
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
-import ir.hozoor.app.ui.components.ClassCategorySelector
-import ir.hozoor.app.ui.components.statusLabelFa
-import ir.hozoor.app.ui.components.statusOnColor
-import ir.hozoor.app.ui.components.statusPrimaryColor
-import ir.hozoor.app.ui.components.toPersianDigits
+import ir.hozoor.app.ui.components.*
 import ir.hozoor.app.ui.theme.StatusColors
 import ir.hozoor.app.util.FileShareHelper
-import uniffi.hozoor_core.AttendanceStatus
-import uniffi.hozoor_core.ClassAnalytics
-import uniffi.hozoor_core.MonthlyClassReport
-import uniffi.hozoor_core.MonthlyStudentStat
-import uniffi.hozoor_core.StudentMonthlyEvent
-import uniffi.hozoor_core.TopStudentCount
+import uniffi.hozoor_core.*
 import java.util.Locale
 
 @Composable
@@ -1787,25 +1323,16 @@ private fun StudentMonthlyDetailsDialog(student: MonthlyStudentStat, monthLabel:
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("${student.firstName} ${student.lastName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold)
-                        Text("تاریخچه غیبت‌ها و تأخیرها در $monthLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                    }
+                    Column(modifier = Modifier.weight(1f)) { Text("${student.firstName} ${student.lastName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold); Text("تاریخچه غیبت‌ها و تأخیرها در $monthLabel", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
                 }
                 Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                        MonthlyKpi("غایب", toPersianDigits(student.absentPeriods.toString()), StatusColors.Absent)
-                        MonthlyKpi("تأخیر", toPersianDigits(student.latePeriods.toString()), StatusColors.Late)
-                        MonthlyKpi("غیبت موجه", toPersianDigits(student.excusedPeriods.toString()), StatusColors.Excused)
-                        MonthlyKpi("خروج", toPersianDigits(student.leftClassPeriods.toString()), StatusColors.LeftClass)
+                        MonthlyKpi("غایب", toPersianDigits(student.absentPeriods.toString()), StatusColors.Absent); MonthlyKpi("تأخیر", toPersianDigits(student.latePeriods.toString()), StatusColors.Late); MonthlyKpi("غیبت موجه", toPersianDigits(student.excusedPeriods.toString()), StatusColors.Excused); MonthlyKpi("خروج", toPersianDigits(student.leftClassPeriods.toString()), StatusColors.LeftClass)
                     }
                 }
                 if (events.isEmpty()) {
                     Surface(shape = RoundedCornerShape(16.dp), color = StatusColors.Present.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth()) {
-                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.CheckCircle, null, tint = StatusColors.Present); Spacer(Modifier.width(8.dp))
-                            Text("در $monthLabel هیچ غیبت، تأخیر یا خروجی برای این دانش‌آموز ثبت نشده است.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                        }
+                        Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.CheckCircle, null, tint = StatusColors.Present); Spacer(Modifier.width(8.dp)); Text("در $monthLabel هیچ غیبت، تأخیر یا خروجی برای این دانش‌آموز ثبت نشده است.", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
                     }
                 } else {
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1817,17 +1344,12 @@ private fun StudentMonthlyDetailsDialog(student: MonthlyStudentStat, monthLabel:
                                         Text(ev.jalaliDate, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                                         val detail = buildString {
                                             append(ev.periodLabel)
-                                            if (ev.eventTime.isNotBlank()) {
-                                                if (ev.status == AttendanceStatus.LATE && !ev.eventTime.contains(":")) append(" • ${toPersianDigits(ev.eventTime)} دقیقه")
-                                                else append(" • ساعت ${toPersianDigits(ev.eventTime)}")
-                                            }
+                                            if (ev.eventTime.isNotBlank()) { if (ev.status == AttendanceStatus.LATE && !ev.eventTime.contains(":")) append(" • ${toPersianDigits(ev.eventTime)} دقیقه") else append(" • ساعت ${toPersianDigits(ev.eventTime)}") }
                                             if (ev.note.isNotBlank()) append(" • ${ev.note}")
                                         }
                                         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    Surface(shape = RoundedCornerShape(12.dp), color = stColor) {
-                                        Text(statusLabelFa(ev.status), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = statusOnColor(ev.status), modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
-                                    }
+                                    Surface(shape = RoundedCornerShape(12.dp), color = stColor) { Text(statusLabelFa(ev.status), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, color = statusOnColor(ev.status), modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)) }
                                 }
                             }
                         }
@@ -1883,107 +1405,41 @@ import android.net.Uri
 import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.EventNote
-import androidx.compose.material.icons.rounded.FilterList
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.UploadFile
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ir.hozoor.app.ui.components.ClassCategorySelector
-import ir.hozoor.app.ui.components.ExportAndReportSheet
-import ir.hozoor.app.ui.components.ExpressiveAttendanceToolbar
-import ir.hozoor.app.ui.components.JalaliDatePickerDialog
-import ir.hozoor.app.ui.components.PeriodSelector
-import ir.hozoor.app.ui.components.QuickGradeDialog
-import ir.hozoor.app.ui.components.SessionNoteDialog
-import ir.hozoor.app.ui.components.SettingsSheet
-import ir.hozoor.app.ui.components.StudentAttendanceCard
-import ir.hozoor.app.ui.components.StudentEditDialog
-import ir.hozoor.app.ui.components.TimeWheelDialog
-import ir.hozoor.app.ui.components.toPersianDigits
+import ir.hozoor.app.ui.components.*
 import ir.hozoor.app.ui.state.AttendanceViewModel
 import ir.hozoor.app.ui.theme.StatusColors
 import ir.hozoor.app.util.FileShareHelper
-import uniffi.hozoor_core.AttendanceStatus
-import uniffi.hozoor_core.Period
-import uniffi.hozoor_core.PeriodSummary
-import uniffi.hozoor_core.StudentAttendanceRow
+import uniffi.hozoor_core.*
 
 private val IMPORT_MIMES = arrayOf(
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -2009,19 +1465,19 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     var showDeleteClassDialog by remember { mutableStateOf(false) }
     var pendingBackupBytes by remember { mutableStateOf<ByteArray?>(null) }
 
-    // مخفی شدن نرم نوار ابزار پایین هنگام اسکرول به پایین و ظاهر شدن دوباره هنگام اسکرول به بالا
-    var toolbarVisible by remember { mutableStateOf(true) }
+    // حرکت دقیق و پیوسته نوار ابزار هم‌گام با اسکرول انگشت (بدون پرش و انیمیشن اضافی!)
+    val maxToolbarOffsetPx = with(LocalDensity.current) { 100.dp.toPx() }
+    var toolbarOffsetPx by remember { mutableFloatStateOf(0f) }
     val dailyListState = rememberLazyListState()
-    val toolbarScrollConn = remember {
+    val toolbarScrollConn = remember(maxToolbarOffsetPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y < -8f) toolbarVisible = false
-                else if (available.y > 8f) toolbarVisible = true
+                toolbarOffsetPx = (toolbarOffsetPx - available.y).coerceIn(0f, maxToolbarOffsetPx)
                 return Offset.Zero
             }
         }
     }
-    LaunchedEffect(state.selectedClass, state.selectedPeriod, state.activeTab) { toolbarVisible = true }
+    LaunchedEffect(state.selectedClass, state.selectedPeriod, state.activeTab) { toolbarOffsetPx = 0f }
 
     val flaggedCount = state.summary.absent + state.summary.late + state.summary.excused + state.summary.leftClass
     val displayedStudents = remember(state.students, state.filterOnlyFlagged) {
@@ -2034,14 +1490,12 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
         val name = FileShareHelper.resolveFileName(context, uri)
         context.contentResolver.openInputStream(uri)?.use { s -> viewModel.importFileBytes(name, s.readBytes(), true) }
     }
-
     val contactPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val uri = res.data?.data ?: return@rememberLauncherForActivityResult
         val picked = FileShareHelper.extractPhoneContact(context, uri)
         if (picked != null) viewModel.saveContact(picked.first, "مخاطب", picked.second)
         else viewModel.setSheetFeedback("شماره معتبری برای این مخاطب پیدا نشد")
     }
-
     val saveBackupLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         val b = pendingBackupBytes; pendingBackupBytes = null
         if (uri != null && b != null) {
@@ -2049,20 +1503,17 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                 .onFailure { viewModel.showMessage("خطا در ذخیره فایل") }
         }
     }
-
     val restorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         context.contentResolver.openInputStream(uri)?.use { s -> viewModel.restoreBackupJson(s.bufferedReader(Charsets.UTF_8).readText()) }
     }
 
     fun periodLabelFa(p: Period) = when (p) { Period.FIRST -> "زنگ اول"; Period.SECOND -> "زنگ دوم"; Period.THIRD -> "زنگ سوم"; Period.FOURTH -> "زنگ چهارم" }
-
     fun currentClassTitle(): String = buildString {
         if (state.selectedMajor.isNotBlank()) append("${state.selectedMajor} - ")
         append("پایه ${state.selectedGrade}")
         if (state.sectionsForSelection.size > 1) append(" شعبه ${toPersianDigits(state.selectedSection.toString())}")
     }
-
     fun buildStudentNotice(s: StudentAttendanceRow, st: AttendanceStatus): String {
         val nPart = if (s.note.isNotBlank()) " (${s.note})" else ""
         val statusText = when (st) {
@@ -2082,57 +1533,34 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
         return "سلام علیکم، دانش‌آموز ${s.firstName} ${s.lastName}، فرزند ${s.fatherName.ifBlank { "ثبت نشده" }}، ${currentClassTitle()}، ${les}مورخه ${state.jalaliDate} (${periodLabelFa(state.selectedPeriod)})$tch $statusText."
     }
 
-    LaunchedEffect(state.snackbarMessage) {
-        state.snackbarMessage?.let { snackbar.showSnackbar(it); viewModel.clearSnackbar() }
-    }
+    LaunchedEffect(state.snackbarMessage) { state.snackbarMessage?.let { snackbar.showSnackbar(it); viewModel.clearSnackbar() } }
 
     Scaffold(snackbarHost = { SnackbarHost(snackbar) }, containerColor = MaterialTheme.colorScheme.background) { pad ->
         Box(modifier = Modifier.fillMaxSize().padding(pad)) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // هدر تمیز با کپسول 38dp خوش‌دست و کمی پایین‌تر
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(state.selectedClass?.schoolName?.ifBlank { "سامانه حضور و غیاب" } ?: "سامانه حضور و غیاب", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(state.jalaliDate, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                     }
                     Spacer(Modifier.width(8.dp))
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)),
-                        tonalElevation = 2.dp,
-                        modifier = Modifier.padding(top = 6.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable { viewModel.toggleDarkMode(isDarkTheme) }, contentAlignment = Alignment.Center) {
-                                Icon(if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "حالت تاریک یا روشن", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
-                            }
+                    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)), tonalElevation = 2.dp, modifier = Modifier.padding(top = 6.dp)) {
+                        Row(modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable { viewModel.toggleDarkMode(isDarkTheme) }, contentAlignment = Alignment.Center) { Icon(if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode, "حالت تاریک یا روشن", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp)) }
                             Box(modifier = Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.outlineVariant))
-                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable { showSettingsSheet = true }, contentAlignment = Alignment.Center) {
-                                Icon(Icons.Rounded.Settings, "تنظیمات", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
-                            }
+                            Box(modifier = Modifier.size(38.dp).clip(CircleShape).clickable { showSettingsSheet = true }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Settings, "تنظیمات", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp)) }
                         }
                     }
                 }
 
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilledTonalButton(onClick = { showDatePicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Rounded.CalendarMonth, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("تقویم شمسی", maxLines = 1)
-                    }
+                    FilledTonalButton(onClick = { showDatePicker = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp), modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.CalendarMonth, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("تقویم شمسی", maxLines = 1) }
                     IconButton(onClick = { viewModel.shiftDate(-1) }) { Icon(Icons.Rounded.ChevronRight, "روز قبل") }
                     IconButton(onClick = { viewModel.shiftDate(1) }) { Icon(Icons.Rounded.ChevronLeft, "روز بعد") }
                     val hasNoteToday = state.sessionTopic.isNotBlank() || state.sessionHomework.isNotBlank()
                     if (state.classes.isNotEmpty()) {
                         OutlinedButton(onClick = { showSessionNoteDialog = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) {
-                            Icon(Icons.Rounded.EventNote, null, modifier = Modifier.size(16.dp), tint = if (hasNoteToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Rounded.EventNote, null, modifier = Modifier.size(16.dp), tint = if (hasNoteToday) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.width(4.dp))
                             Text(if (hasNoteToday) "یادداشت ✓" else "یادداشت جلسه", maxLines = 1)
                         }
                     }
@@ -2141,8 +1569,7 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                 AnimatedVisibility(visible = state.autoScheduleBanner.isNotBlank()) {
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
                             Text(state.autoScheduleBanner, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             IconButton(onClick = viewModel::dismissAutoBanner, modifier = Modifier.size(28.dp)) { Icon(Icons.Rounded.Close, "بستن", modifier = Modifier.size(16.dp)) }
                         }
@@ -2169,95 +1596,61 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                         AnimatedContent(state.activeTab, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "tabs") { tab ->
                             when (tab) {
                                 1 -> GradebookContent(
-                                    majors = state.majors, selectedMajor = state.selectedMajor, grades = state.gradesForSelection, selectedGrade = state.selectedGrade,
-                                    sections = state.sectionsForSelection, selectedSection = state.selectedSection,
-                                    onSelectMajor = viewModel::selectMajor, onSelectGrade = viewModel::selectGrade, onSelectSection = viewModel::selectSection,
-                                    categories = state.gradeCategories, selectedCategoryId = state.selectedGradeCategoryId, studentGrades = state.classGrades,
-                                    searchQuery = state.gradebookSearchQuery, onSearchChange = viewModel::updateGradebookSearch,
-                                    onSelectCategory = viewModel::selectGradeCategory, onAddCategory = viewModel::addGradeCategory,
-                                    onDeleteCategory = viewModel::deleteGradeCategory, onSaveGrade = viewModel::setStudentGrade,
-                                    onExportGradebookByCategory = { catId -> viewModel.exportGradebookExcel(catId) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل دفتر نمره") } }
+                                    state.majors, state.selectedMajor, state.gradesForSelection, state.selectedGrade, state.sectionsForSelection, state.selectedSection,
+                                    viewModel::selectMajor, viewModel::selectGrade, viewModel::selectSection,
+                                    state.gradeCategories, state.selectedGradeCategoryId, state.classGrades, state.gradebookSearchQuery, viewModel::updateGradebookSearch,
+                                    viewModel::selectGradeCategory, viewModel::addGradeCategory, viewModel::deleteGradeCategory, viewModel::setStudentGrade,
+                                    { catId -> viewModel.exportGradebookExcel(catId) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل دفتر نمره") } }
                                 )
                                 2 -> MonthlyReportContent(
-                                    majors = state.majors, selectedMajor = state.selectedMajor, grades = state.gradesForSelection, selectedGrade = state.selectedGrade,
-                                    sections = state.sectionsForSelection, selectedSection = state.selectedSection,
-                                    onSelectMajor = viewModel::selectMajor, onSelectGrade = viewModel::selectGrade, onSelectSection = viewModel::selectSection,
-                                    analytics = state.classAnalytics, report = state.monthlyReport, searchQuery = state.monthlySearchQuery, onSearchChange = viewModel::updateMonthlySearch,
-                                    sortByAbsence = state.sortMonthlyByAbsence, onShiftMonth = viewModel::shiftJalaliMonth, onToggleSort = viewModel::toggleMonthlySort,
-                                    onInspectStudent = viewModel::openStudentMonthlyDetails, inspectingStudent = state.inspectingMonthlyStudent, inspectingEvents = state.inspectingMonthlyEvents,
-                                    onDismissInspect = viewModel::closeStudentMonthlyDetails,
-                                    onExportExcel = { viewModel.exportMonthlyExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل ماهانه") } },
-                                    onExportCsv = { viewModel.exportMonthlyCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "CSV ماهانه") } },
-                                    onRequestDeleteClass = { showDeleteClassDialog = true }
+                                    state.majors, state.selectedMajor, state.gradesForSelection, state.selectedGrade, state.sectionsForSelection, state.selectedSection,
+                                    viewModel::selectMajor, viewModel::selectGrade, viewModel::selectSection,
+                                    state.classAnalytics, state.monthlyReport, state.monthlySearchQuery, viewModel::updateMonthlySearch,
+                                    state.sortMonthlyByAbsence, viewModel::shiftJalaliMonth, viewModel::toggleMonthlySort,
+                                    viewModel::openStudentMonthlyDetails, state.inspectingMonthlyStudent, state.inspectingMonthlyEvents, viewModel::closeStudentMonthlyDetails,
+                                    { viewModel.exportMonthlyExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل ماهانه") } },
+                                    { viewModel.exportMonthlyCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "CSV ماهانه") } },
+                                    { showDeleteClassDialog = true }
                                 )
-                                else -> LazyColumn(
-                                    state = dailyListState,
-                                    modifier = Modifier.fillMaxSize().nestedScroll(toolbarScrollConn),
-                                    contentPadding = PaddingValues(bottom = 112.dp, top = 2.dp)
-                                ) {
-                                    item(key = "cat_grid") {
-                                        ClassCategorySelector(state.majors, state.selectedMajor, state.gradesForSelection, state.selectedGrade, state.sectionsForSelection, state.selectedSection, viewModel::selectMajor, viewModel::selectGrade, viewModel::selectSection)
-                                    }
+                                else -> LazyColumn(state = dailyListState, modifier = Modifier.fillMaxSize().nestedScroll(toolbarScrollConn), contentPadding = PaddingValues(bottom = 104.dp, top = 2.dp)) {
+                                    item(key = "cat_grid") { ClassCategorySelector(state.majors, state.selectedMajor, state.gradesForSelection, state.selectedGrade, state.sectionsForSelection, state.selectedSection, viewModel::selectMajor, viewModel::selectGrade, viewModel::selectSection) }
                                     item(key = "p_bar") {
                                         Spacer(Modifier.height(6.dp))
                                         PeriodSelector(state.selectedPeriod, viewModel::selectPeriod)
                                         SummaryHeaderCard(state.summary)
-
                                         val noteBanner = when {
-                                            state.sessionTopic.isNotBlank() || state.sessionHomework.isNotBlank() ->
-                                                buildString { append("تدریس امروز: ${state.sessionTopic.ifBlank { "—" }}"); if (state.sessionHomework.isNotBlank()) append(" | تکلیف: ${state.sessionHomework}") }
+                                            state.sessionTopic.isNotBlank() || state.sessionHomework.isNotBlank() -> buildString { append("تدریس امروز: ${state.sessionTopic.ifBlank { "—" }}"); if (state.sessionHomework.isNotBlank()) append(" | تکلیف: ${state.sessionHomework}") }
                                             state.lastSessionHint.isNotBlank() -> state.lastSessionHint
                                             else -> ""
                                         }
                                         if (noteBanner.isNotBlank()) {
                                             Surface(onClick = { showSessionNoteDialog = true }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 3.dp)) {
                                                 Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(if (state.sessionTopic.isNotBlank()) Icons.Rounded.EventNote else Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
-                                                    Spacer(Modifier.width(7.dp))
+                                                    Icon(if (state.sessionTopic.isNotBlank()) Icons.Rounded.EventNote else Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(7.dp))
                                                     Text(noteBanner, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                                 }
                                             }
                                         }
-
                                         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedTextField(
-                                                value = state.searchQuery, onValueChange = viewModel::updateSearch,
-                                                placeholder = { Text("جستجو...") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
-                                                trailingIcon = { if (state.searchQuery.isNotEmpty()) IconButton(onClick = { viewModel.updateSearch("") }) { Icon(Icons.Rounded.Close, "پاک") } },
-                                                singleLine = true, shape = RoundedCornerShape(20.dp), modifier = Modifier.weight(1f)
-                                            )
-                                            FilterChip(
-                                                selected = state.filterOnlyFlagged, onClick = viewModel::toggleFilterOnlyFlagged,
-                                                leadingIcon = { Icon(Icons.Rounded.FilterList, null, modifier = Modifier.size(16.dp)) },
-                                                label = { Text("غایب/تأخیر (${toPersianDigits(flaggedCount.toString())})", maxLines = 1) }
-                                            )
+                                            OutlinedTextField(value = state.searchQuery, onValueChange = viewModel::updateSearch, placeholder = { Text("جستجو...") }, leadingIcon = { Icon(Icons.Rounded.Search, null) }, trailingIcon = { if (state.searchQuery.isNotEmpty()) IconButton(onClick = { viewModel.updateSearch("") }) { Icon(Icons.Rounded.Close, "پاک") } }, singleLine = true, shape = RoundedCornerShape(20.dp), modifier = Modifier.weight(1f))
+                                            FilterChip(selected = state.filterOnlyFlagged, onClick = viewModel::toggleFilterOnlyFlagged, leadingIcon = { Icon(Icons.Rounded.FilterList, null, modifier = Modifier.size(16.dp)) }, label = { Text("غایب/تأخیر (${toPersianDigits(flaggedCount.toString())})", maxLines = 1) })
                                         }
                                     }
-
                                     if (displayedStudents.isEmpty() && state.filterOnlyFlagged) {
                                         item(key = "all_present_empty") {
                                             Surface(shape = RoundedCornerShape(20.dp), color = StatusColors.Present.copy(alpha = 0.14f), modifier = Modifier.fillMaxWidth().padding(16.dp)) {
-                                                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                                    Icon(Icons.Rounded.CheckCircle, null, tint = StatusColors.Present); Spacer(Modifier.width(10.dp))
-                                                    Text("در این زنگ همه دانش‌آموزان حاضر هستند!", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                                                }
+                                                Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.CheckCircle, null, tint = StatusColors.Present); Spacer(Modifier.width(10.dp)); Text("در این زنگ همه دانش‌آموزان حاضر هستند!", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold) }
                                             }
                                         }
                                     }
-
                                     itemsIndexed(displayedStudents, key = { _, s -> s.studentId }, contentType = { _, _ -> "stu" }) { idx, stu ->
                                         StudentAttendanceCard(
-                                            indexInClass = idx + 1, student = stu, selectedPeriod = state.selectedPeriod,
-                                            onStatusChange = { viewModel.setStudentStatus(stu.studentId, it) },
-                                            onRequestTimedStatus = { st -> timedStatusTarget = stu to st },
-                                            onSendIndividualNotice = { s, st ->
-                                                val phone = state.principalPhone.ifBlank { s.mobile }
-                                                FileShareHelper.openSmsApp(context, phone, buildStudentNotice(s, st))
-                                            },
-                                            onCallParent = { ph -> context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ph"))) },
-                                            onQuickGrade = { gradingStudent = it },
-                                            onEditStudent = { editingStudent = it },
-                                            onDeleteStudent = { deletingStudent = it }
+                                            idx + 1, stu, state.selectedPeriod,
+                                            { viewModel.setStudentStatus(stu.studentId, it) },
+                                            { st -> timedStatusTarget = stu to st },
+                                            { s, st -> FileShareHelper.openSmsApp(context, state.principalPhone.ifBlank { s.mobile }, buildStudentNotice(s, st)) },
+                                            { ph -> context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$ph"))) },
+                                            { gradingStudent = it }, { editingStudent = it }, { deletingStudent = it }
                                         )
                                     }
                                 }
@@ -2267,100 +1660,80 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                 }
             }
 
-            // نوار شناور پایین با انیمیشن مخفی‌شدن هنگام اسکرول به پایین و برگشتن هنگام اسکرول به بالا
-            AnimatedVisibility(
-                visible = state.activeTab == 0 && state.classes.isNotEmpty() && toolbarVisible,
-                enter = slideInVertically(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) { it * 2 } + fadeIn(tween(180)),
-                exit = slideOutVertically(tween(200)) { it * 2 } + fadeOut(tween(140)),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)
-            ) {
-                ExpressiveAttendanceToolbar(
-                    selectedPeriod = state.selectedPeriod,
-                    onResetAllPresent = viewModel::resetAllToPresent,
-                    onCopyFromPrevious = viewModel::copyFromPreviousPeriod,
-                    onAddStudent = { showAddDialog = true },
-                    onOpenExportSheet = { viewModel.prepareExportSheet(false); showExportSheet = true },
-                    onImportFile = { filePicker.launch(IMPORT_MIMES) }
-                )
+            // نوار پایین دقیقاً در جای اصلی خودش؛ بر اساس مقدار اسکرول انگشت آرام می‌رود پایین و برمی‌گردد بالا
+            if (state.activeTab == 0 && state.classes.isNotEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 14.dp)
+                        .graphicsLayer {
+                            translationY = toolbarOffsetPx
+                            alpha = (1f - (toolbarOffsetPx / maxToolbarOffsetPx)).coerceIn(0f, 1f)
+                        }
+                ) {
+                    ExpressiveAttendanceToolbar(
+                        selectedPeriod = state.selectedPeriod,
+                        onResetAllPresent = viewModel::resetAllToPresent,
+                        onCopyFromPrevious = viewModel::copyFromPreviousPeriod,
+                        onAddStudent = { showAddDialog = true },
+                        onOpenExportSheet = { viewModel.prepareExportSheet(false); showExportSheet = true },
+                        onImportFile = { filePicker.launch(IMPORT_MIMES) }
+                    )
+                }
             }
         }
     }
 
     if (showSettingsSheet) {
         SettingsSheet(
-            teacherName = state.teacherName, lessonName = state.lessonName,
-            dynamicColorEnabled = state.dynamicColorEnabled, autoScheduleEnabled = state.autoScheduleEnabled,
-            classes = state.classes, bellTimes = state.bellTimes, weeklySchedule = state.weeklySchedule,
-            onTeacherNameChange = viewModel::updateTeacherName, onLessonNameChange = viewModel::updateLessonName,
-            onToggleDynamicColor = viewModel::toggleDynamicColor, onToggleAutoSchedule = viewModel::toggleAutoSchedule,
-            onApplyScheduleNow = { viewModel.applySmartScheduleNow(); showSettingsSheet = false },
-            onSaveBellTime = viewModel::setBellTime, onSetScheduleSlot = viewModel::setScheduleSlot,
-            onClearScheduleSlot = viewModel::clearScheduleSlot, onDismiss = { showSettingsSheet = false }
-        )
+            state.teacherName, state.lessonName, state.dynamicColorEnabled, state.autoScheduleEnabled,
+            state.classes, state.bellTimes, state.weeklySchedule,
+            viewModel::updateTeacherName, viewModel::updateLessonName, viewModel::toggleDynamicColor, viewModel::toggleAutoSchedule,
+            { viewModel.applySmartScheduleNow(); showSettingsSheet = false },
+            viewModel::setBellTime, viewModel::setScheduleSlot, viewModel::clearScheduleSlot
+        ) { showSettingsSheet = false }
     }
-
-    if (showSessionNoteDialog) {
-        SessionNoteDialog(currentClassTitle(), "${state.jalaliDate} • ${periodLabelFa(state.selectedPeriod)}", state.lastSessionHint, state.sessionTopic, state.sessionHomework, viewModel::saveSessionNote) { showSessionNoteDialog = false }
-    }
+    if (showSessionNoteDialog) SessionNoteDialog(currentClassTitle(), "${state.jalaliDate} • ${periodLabelFa(state.selectedPeriod)}", state.lastSessionHint, state.sessionTopic, state.sessionHomework, viewModel::saveSessionNote) { showSessionNoteDialog = false }
     if (showDatePicker) {
         val ym = remember(state.selectedDate) { viewModel.currentDateJalaliYearMonth() }
         JalaliDatePickerDialog(ym.year, ym.month, state.selectedDate.toString(), viewModel::getJalaliCalendarGrid, viewModel::selectDateIso) { showDatePicker = false }
     }
-    timedStatusTarget?.let { (stu, targetStatus) ->
-        TimeWheelDialog(stu, targetStatus, { v, r -> viewModel.setStudentStatus(stu.studentId, targetStatus, v, r) }) { timedStatusTarget = null }
-    }
-    gradingStudent?.let { stu ->
-        QuickGradeDialog("${stu.firstName} ${stu.lastName}", state.gradeCategories, state.selectedGradeCategoryId, stu.latestGrade, "", { cid, sc, nt -> viewModel.setStudentGrade(stu.studentId, cid, sc, nt) }) { gradingStudent = null }
-    }
+    timedStatusTarget?.let { (stu, targetStatus) -> TimeWheelDialog(stu, targetStatus, { v, r -> viewModel.setStudentStatus(stu.studentId, targetStatus, v, r) }) { timedStatusTarget = null } }
+    gradingStudent?.let { stu -> QuickGradeDialog("${stu.firstName} ${stu.lastName}", state.gradeCategories, state.selectedGradeCategoryId, stu.latestGrade, "", { cid, sc, nt -> viewModel.setStudentGrade(stu.studentId, cid, sc, nt) }) { gradingStudent = null } }
     if (showAddDialog) StudentEditDialog(null, { f, l, fa, nid, mob -> viewModel.addStudentToCurrentClass(f, l, fa, nid, mob) }) { showAddDialog = false }
     editingStudent?.let { st -> StudentEditDialog(st, { f, l, fa, nid, mob -> viewModel.updateStudent(st.studentId, f, l, fa, nid, mob) }) { editingStudent = null } }
     deletingStudent?.let { st ->
-        AlertDialog(
-            onDismissRequest = { deletingStudent = null }, title = { Text("حذف دانش‌آموز") },
-            text = { Text("آیا «${st.firstName} ${st.lastName}» و سوابقش حذف شوند؟") },
+        AlertDialog(onDismissRequest = { deletingStudent = null }, title = { Text("حذف دانش‌آموز") }, text = { Text("آیا «${st.firstName} ${st.lastName}» و سوابقش حذف شوند؟") },
             confirmButton = { TextButton(onClick = { viewModel.deleteStudent(st.studentId); deletingStudent = null }) { Text("حذف", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deletingStudent = null }) { Text("انصراف") } }
-        )
+            dismissButton = { TextButton(onClick = { deletingStudent = null }) { Text("انصراف") } })
     }
     if (showDeleteClassDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteClassDialog = false }, title = { Text("حذف کامل کلاس") },
-            text = { Text("تمام دانش‌آموزان و سوابق این کلاس حذف می‌شوند. ادامه می‌دهید؟") },
+        AlertDialog(onDismissRequest = { showDeleteClassDialog = false }, title = { Text("حذف کامل کلاس") }, text = { Text("تمام دانش‌آموزان و سوابق این کلاس حذف می‌شوند. ادامه می‌دهید؟") },
             confirmButton = { TextButton(onClick = { viewModel.deleteCurrentClass(); showDeleteClassDialog = false }) { Text("حذف کلاس", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { showDeleteClassDialog = false }) { Text("انصراف") } }
-        )
+            dismissButton = { TextButton(onClick = { showDeleteClassDialog = false }) { Text("انصراف") } })
     }
 
     if (showExportSheet) {
         ExportAndReportSheet(
-            report = state.principalReport, summary = state.summary, students = state.students, savedContacts = state.savedContacts,
-            backupStats = state.backupStats, gradeCategories = state.gradeCategories, wholeSchool = state.reportWholeSchool,
-            recipientName = state.recipientName, recipientPhone = state.principalPhone, feedbackMessage = state.sheetFeedback,
-            onToggleWholeSchool = { viewModel.prepareExportSheet(it) }, onRecipientPhoneChange = viewModel::updatePrincipalPhone,
-            onPickPhoneContact = {
-                runCatching { contactPicker.launch(FileShareHelper.createPickPhoneContactIntent(context)) }
-                    .onFailure {
-                        runCatching { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }
-                            .onFailure { viewModel.setSheetFeedback("اپلیکیشن مخاطبین پیدا نشد؛ شماره را دستی وارد کنید.") }
-                    }
-            },
-            onSelectSavedContact = { c -> viewModel.updateRecipient(c.name, c.phone) }, onSaveCurrentContact = { n, p -> viewModel.saveContact(n, "", p) },
-            onDeleteSavedContact = viewModel::deleteContact, onLoadPeriodGroupMessage = viewModel::generatePeriodGroupMessage,
-            onSendSms = { ph, txt -> if (!FileShareHelper.openSmsApp(context, ph, txt)) viewModel.setSheetFeedback("برنامه پیامک باز نشد") },
-            onSendWhatsApp = { ph, txt -> FileShareHelper.openWhatsApp(context, ph, txt) },
-            onShareText = { txt -> FileShareHelper.shareText(context, txt, "ارسال گزارش") },
-            onCopyText = { txt -> FileShareHelper.copyToClipboard(context, "گزارش", txt); viewModel.showMessage("متن کپی شد"); showExportSheet = false },
-            onNotifyParentSms = { st -> FileShareHelper.openSmsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
-            onNotifyParentWhatsApp = { st -> FileShareHelper.openWhatsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
-            onExportDailyExcel = { viewModel.exportDailyExcel(state.reportWholeSchool) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل حضور") } },
-            onExportGradebookByCategory = { catId -> viewModel.exportGradebookExcel(catId) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل نمرات") } },
-            onExportCsv = { viewModel.exportCurrentClassCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "فایل CSV") } },
-            onExportTemplateExcel = { viewModel.exportTemplateExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "نمونه Excel") } },
-            onSaveBackupToDevice = { viewModel.exportBackupJson { n, b -> pendingBackupBytes = b; saveBackupLauncher.launch(n) } },
-            onShareBackupJson = { viewModel.exportBackupJson { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/json", b, "پشتیبان کامل") } },
-            onRestoreBackupJson = { showExportSheet = false; restorePicker.launch(arrayOf("application/json", "text/plain", "*/*")) },
-            onDismiss = { showExportSheet = false }
-        )
+            state.principalReport, state.summary, state.students, state.savedContacts, state.backupStats, state.gradeCategories,
+            state.reportWholeSchool, state.recipientName, state.principalPhone, state.sheetFeedback,
+            { viewModel.prepareExportSheet(it) }, viewModel::updatePrincipalPhone,
+            { runCatching { contactPicker.launch(FileShareHelper.createPickPhoneContactIntent(context)) }.onFailure { runCatching { contactPicker.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) }.onFailure { viewModel.setSheetFeedback("اپلیکیشن مخاطبین پیدا نشد؛ شماره را دستی وارد کنید.") } } },
+            { c -> viewModel.updateRecipient(c.name, c.phone) }, { n, p -> viewModel.saveContact(n, "", p) }, viewModel::deleteContact, viewModel::generatePeriodGroupMessage,
+            { ph, txt -> if (!FileShareHelper.openSmsApp(context, ph, txt)) viewModel.setSheetFeedback("برنامه پیامک باز نشد") },
+            { ph, txt -> FileShareHelper.openWhatsApp(context, ph, txt) },
+            { txt -> FileShareHelper.shareText(context, txt, "ارسال گزارش") },
+            { txt -> FileShareHelper.copyToClipboard(context, "گزارش", txt); viewModel.showMessage("متن کپی شد"); showExportSheet = false },
+            { st -> FileShareHelper.openSmsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
+            { st -> FileShareHelper.openWhatsApp(context, st.mobile, buildStudentNotice(st, st.currentStatus)) },
+            { viewModel.exportDailyExcel(state.reportWholeSchool) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل حضور") } },
+            { catId -> viewModel.exportGradebookExcel(catId) { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "اکسل نمرات") } },
+            { viewModel.exportCurrentClassCsv { n, b -> FileShareHelper.shareBytesAsFile(context, n, "text/csv", b, "فایل CSV") } },
+            { viewModel.exportTemplateExcel { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", b, "نمونه Excel") } },
+            { viewModel.exportBackupJson { n, b -> pendingBackupBytes = b; saveBackupLauncher.launch(n) } },
+            { viewModel.exportBackupJson { n, b -> FileShareHelper.shareBytesAsFile(context, n, "application/json", b, "پشتیبان کامل") } },
+            { showExportSheet = false; restorePicker.launch(arrayOf("application/json", "text/plain", "*/*")) }
+        ) { showExportSheet = false }
     }
 }
 
@@ -2368,36 +1741,24 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
 private fun SummaryHeaderCard(summary: PeriodSummary) {
     Surface(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp, horizontal = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            MetricPill("حاضر", summary.present, StatusColors.Present)
-            MetricPill("غایب", summary.absent, StatusColors.Absent)
-            MetricPill("تأخیر", summary.late, StatusColors.Late)
-            MetricPill("غیبت موجه", summary.excused, StatusColors.Excused)
-            MetricPill("خروج", summary.leftClass, StatusColors.LeftClass)
+            MetricPill("حاضر", summary.present, StatusColors.Present); MetricPill("غایب", summary.absent, StatusColors.Absent); MetricPill("تأخیر", summary.late, StatusColors.Late); MetricPill("غیبت موجه", summary.excused, StatusColors.Excused); MetricPill("خروج", summary.leftClass, StatusColors.LeftClass)
         }
     }
 }
 
 @Composable
 private fun MetricPill(label: String, count: Int, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(toPersianDigits(count.toString()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = color)
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) { Text(toPersianDigits(count.toString()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, color = color); Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 @Composable
 private fun EmptyImportState(onImportClick: () -> Unit, onLoadSampleClick: () -> Unit, onDownloadTemplate: () -> Unit, onRestoreBackup: () -> Unit) {
     Column(modifier = Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text("سامانه حضور و غیاب آماده است", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(8.dp))
-        Text("فایل اکسل (.xlsx) یا CSV را وارد کنید تا کلاس‌ها بر اساس رشته، پایه و شعبه دسته‌بندی شوند.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(20.dp))
-        Button(onClick = onImportClick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.UploadFile, null); Spacer(Modifier.width(8.dp)); Text("انتخاب فایل اکسل یا CSV") }
-        Spacer(Modifier.height(8.dp))
-        FilledTonalButton(onClick = onLoadSampleClick, modifier = Modifier.fillMaxWidth()) { Text("تست سریع با داده‌های نمونه") }
-        Spacer(Modifier.height(8.dp))
-        OutlinedButton(onClick = onDownloadTemplate, modifier = Modifier.fillMaxWidth()) { Text("دریافت فایل نمونه Excel (XLSX)") }
-        Spacer(Modifier.height(8.dp))
+        Text("سامانه حضور و غیاب آماده است", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold); Spacer(Modifier.height(8.dp))
+        Text("فایل اکسل (.xlsx) یا CSV را وارد کنید تا کلاس‌ها بر اساس رشته، پایه و شعبه دسته‌بندی شوند.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.height(20.dp))
+        Button(onClick = onImportClick, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Rounded.UploadFile, null); Spacer(Modifier.width(8.dp)); Text("انتخاب فایل اکسل یا CSV") }; Spacer(Modifier.height(8.dp))
+        FilledTonalButton(onClick = onLoadSampleClick, modifier = Modifier.fillMaxWidth()) { Text("تست سریع با داده‌های نمونه") }; Spacer(Modifier.height(8.dp))
+        OutlinedButton(onClick = onDownloadTemplate, modifier = Modifier.fillMaxWidth()) { Text("دریافت فایل نمونه Excel (XLSX)") }; Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = onRestoreBackup, modifier = Modifier.fillMaxWidth()) { Text("بازیابی از پشتیبان قبلی (JSON)") }
     }
 }
@@ -2416,7 +1777,7 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(content, encoding="utf-8", newline="\n")
         print(f"Created: {rel}")
-    print(f"\nPart 3 (Android Screens v6.2) done: {len(FILES)} files.")
+    print(f"\nPart 3 (Android Screens v6.2.1) done: {len(FILES)} files.")
 
 
 if __name__ == "__main__":

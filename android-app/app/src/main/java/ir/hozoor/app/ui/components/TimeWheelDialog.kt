@@ -2,27 +2,11 @@ package ir.hozoor.app.ui.components
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -30,32 +14,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccessTimeFilled
-import androidx.compose.material.icons.rounded.DirectionsRun
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -141,37 +102,20 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                         Text("${student.firstName} ${student.lastName}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     if (!isLate) {
-                        TextButton(
-                            onClick = {
-                                val cur = LocalTime.now(); selectedHour = cur.hour; selectedMinute = cur.minute; showManualInput = false
-                                scope.launch { hourState.animateScrollToItem(cur.hour); minState.animateScrollToItem(cur.minute) }
-                            },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                        ) { Icon(Icons.Rounded.MyLocation, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(3.dp)); Text("الان", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = { val cur = LocalTime.now(); selectedHour = cur.hour; selectedMinute = cur.minute; showManualInput = false; scope.launch { hourState.animateScrollToItem(cur.hour); minState.animateScrollToItem(cur.minute) } }, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                            Icon(Icons.Rounded.MyLocation, null, modifier = Modifier.size(14.dp)); Spacer(Modifier.width(3.dp)); Text("الان", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
-
                 Spacer(Modifier.height(10.dp))
-
-                Surface(
-                    onClick = {
-                        manualMinText = selectedLateMin.toString()
-                        manualHourText = String.format(Locale.US, "%02d", selectedHour)
-                        manualClockMinText = String.format(Locale.US, "%02d", selectedMinute)
-                        showManualInput = !showManualInput
-                    },
-                    shape = RoundedCornerShape(20.dp), color = accent.copy(alpha = 0.15f), border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f))
-                ) {
+                Surface(onClick = { manualMinText = selectedLateMin.toString(); manualHourText = String.format(Locale.US, "%02d", selectedHour); manualClockMinText = String.format(Locale.US, "%02d", selectedMinute); showManualInput = !showManualInput }, shape = RoundedCornerShape(20.dp), color = accent.copy(alpha = 0.15f), border = BorderStroke(1.5.dp, accent.copy(alpha = 0.55f))) {
                     Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AccessTimeFilled, null, tint = accent, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
+                        Icon(Icons.Rounded.AccessTimeFilled, null, tint = accent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
                         Text(if (isLate) "${toPersianDigits(liveLateMin.toString())} دقیقه تأخیر" else toPersianDigits(liveClock), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onSurface)
-                        Spacer(Modifier.width(8.dp))
-                        Icon(Icons.Rounded.Edit, "ورود دستی", tint = accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(8.dp)); Icon(Icons.Rounded.Edit, "ورود دستی", tint = accent, modifier = Modifier.size(16.dp))
                     }
                 }
                 Text(if (showManualInput) "عدد دلخواه را بنویسید و «اعمال» یا «ثبت» را بزنید" else "برای وارد کردن دستی، روی عدد بالا بزنید", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 3.dp))
-
                 if (isLate) {
                     Spacer(Modifier.height(10.dp))
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -179,21 +123,13 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                             val isSel = liveLateMin == preset
                             val pBg by animateColorAsState(if (isSel) accent else MaterialTheme.colorScheme.surfaceContainer, label = "pBg")
                             val pFg by animateColorAsState(if (isSel) onAccent else MaterialTheme.colorScheme.onSurfaceVariant, label = "pFg")
-                            Surface(
-                                onClick = {
-                                    selectedLateMin = preset; manualMinText = preset.toString()
-                                    if (!showManualInput) scope.launch { lateWheelState.animateScrollToItem(preset - 1) }
-                                },
-                                shape = RoundedCornerShape(12.dp), color = pBg,
-                                border = if (!isSel) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-                                modifier = Modifier.weight(1f).height(34.dp)
-                            ) { Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = pFg) } }
+                            Surface(onClick = { selectedLateMin = preset; manualMinText = preset.toString(); if (!showManualInput) scope.launch { lateWheelState.animateScrollToItem(preset - 1) } }, shape = RoundedCornerShape(12.dp), color = pBg, border = if (!isSel) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null, modifier = Modifier.weight(1f).height(34.dp)) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) { Text(toPersianDigits(preset.toString()), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold, color = pFg) }
+                            }
                         }
                     }
                 }
-
                 Spacer(Modifier.height(8.dp))
-
                 Surface(shape = RoundedCornerShape(24.dp), color = wheelBg, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().height(172.dp)) {
                     Crossfade(targetState = showManualInput, animationSpec = tween(140), label = "wmCross") { manual ->
                         if (manual) {
@@ -221,9 +157,7 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                                 }
                             }
                         } else if (isLate) {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                ExpressiveWheelColumn(120, 1, lateWheelState, itemH, 168.dp, accent, wheelBg, { "${toPersianDigits(it.toString())} دقیقه" }) { selectedLateMin = it }
-                            }
+                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { ExpressiveWheelColumn(120, 1, lateWheelState, itemH, 168.dp, accent, wheelBg, { "${toPersianDigits(it.toString())} دقیقه" }) { selectedLateMin = it } }
                         } else {
                             Column(modifier = Modifier.fillMaxSize().padding(vertical = 8.dp, horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -236,10 +170,7 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                                     Row(modifier = Modifier.fillMaxWidth().height(itemH * 3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                                         ExpressiveWheelColumn(24, 0, hourState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format(Locale.US, "%02d", it)) }) { selectedHour = it }
                                         Box(modifier = Modifier.width(28.dp).height(itemH * 3), contentAlignment = Alignment.Center) {
-                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Box(Modifier.size(7.dp).background(accent, CircleShape))
-                                                Box(Modifier.size(7.dp).background(accent, CircleShape))
-                                            }
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) { Box(Modifier.size(7.dp).background(accent, CircleShape)); Box(Modifier.size(7.dp).background(accent, CircleShape)) }
                                         }
                                         ExpressiveWheelColumn(60, 0, minState, itemH, 90.dp, accent, wheelBg, { toPersianDigits(String.format(Locale.US, "%02d", it)) }) { selectedMinute = it }
                                     }
@@ -248,7 +179,6 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                         }
                     }
                 }
-
                 Spacer(Modifier.height(10.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
                     reasons.forEach { r -> FilterChip(selected = note == r, onClick = { note = if (note == r) "" else r }, label = { Text(r, style = MaterialTheme.typography.labelSmall) }) }
@@ -258,11 +188,9 @@ fun TimeWheelDialog(student: StudentAttendanceRow, targetStatus: AttendanceStatu
                 Spacer(Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onDismiss, modifier = Modifier.weight(0.85f)) { Text("لغو") }
-                    Button(
-                        onClick = { onConfirm(if (isLate) liveLateMin.toString() else liveClock, note); onDismiss() },
-                        colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent),
-                        modifier = Modifier.weight(1.45f)
-                    ) { Text(if (isLate) "ثبت ${toPersianDigits(liveLateMin.toString())} دقیقه تأخیر" else "ثبت خروج ${toPersianDigits(liveClock)}", fontWeight = FontWeight.ExtraBold) }
+                    Button(onClick = { onConfirm(if (isLate) liveLateMin.toString() else liveClock, note); onDismiss() }, colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = onAccent), modifier = Modifier.weight(1.45f)) {
+                        Text(if (isLate) "ثبت ${toPersianDigits(liveLateMin.toString())} دقیقه تأخیر" else "ثبت خروج ${toPersianDigits(liveClock)}", fontWeight = FontWeight.ExtraBold)
+                    }
                 }
             }
         }
@@ -275,13 +203,8 @@ private fun ExpressiveWheelColumn(count: Int, startFrom: Int, listState: LazyLis
     val fling = rememberSnapFlingBehavior(lazyListState = listState)
     val haptic = LocalHapticFeedback.current
     var initialized by remember { mutableStateOf(false) }
-
     val currentIdx by remember { derivedStateOf { (listState.firstVisibleItemIndex + if (listState.firstVisibleItemScrollOffset >= halfPx) 1 else 0).coerceIn(0, count - 1) } }
-    LaunchedEffect(currentIdx) {
-        onValueChange(startFrom + currentIdx)
-        if (initialized) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-        else initialized = true
-    }
+    LaunchedEffect(currentIdx) { onValueChange(startFrom + currentIdx); if (initialized) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) else initialized = true }
 
     Box(modifier = Modifier.width(wheelWidth).height(itemH * 3), contentAlignment = Alignment.Center) {
         Surface(shape = RoundedCornerShape(16.dp), color = accent.copy(alpha = 0.16f), border = BorderStroke(1.8.dp, accent), modifier = Modifier.fillMaxWidth().height(itemH)) {}
