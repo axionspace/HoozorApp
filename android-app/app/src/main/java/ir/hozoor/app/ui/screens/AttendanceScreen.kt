@@ -6,6 +6,7 @@ import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -26,19 +27,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.hozoor.app.ui.components.*
 import ir.hozoor.app.ui.state.AttendanceViewModel
 import ir.hozoor.app.ui.theme.StatusColors
 import ir.hozoor.app.util.FileShareHelper
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import uniffi.hozoor_core.*
 
 private val IMPORT_MIMES = arrayOf(
@@ -52,6 +54,7 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     var showExportSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
@@ -65,19 +68,31 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     var showDeleteClassDialog by remember { mutableStateOf(false) }
     var pendingBackupBytes by remember { mutableStateOf<ByteArray?>(null) }
 
-    // حرکت دقیق و پیوسته نوار ابزار هم‌گام با اسکرول انگشت (بدون پرش و انیمیشن اضافی!)
-    val maxToolbarOffsetPx = with(LocalDensity.current) { 100.dp.toPx() }
+    // رفتار استاندارد exitAlwaysScrollBehavior: حرکت پیکسل‌به‌پیکسل با انگشت + تراز خودکار هنگام رها کردن وسط راه
+    val maxToolbarOffsetPx = with(LocalDensity.current) { 96.dp.toPx() }
     var toolbarOffsetPx by remember { mutableFloatStateOf(0f) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
     val dailyListState = rememberLazyListState()
     val toolbarScrollConn = remember(maxToolbarOffsetPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                settleJob?.cancel()
                 toolbarOffsetPx = (toolbarOffsetPx - available.y).coerceIn(0f, maxToolbarOffsetPx)
                 return Offset.Zero
             }
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (toolbarOffsetPx > 1f && toolbarOffsetPx < maxToolbarOffsetPx - 1f) {
+                    val target = if (toolbarOffsetPx > maxToolbarOffsetPx * 0.45f) maxToolbarOffsetPx else 0f
+                    settleJob?.cancel()
+                    settleJob = scope.launch {
+                        animate(toolbarOffsetPx, target, animationSpec = tween(160)) { v, _ -> toolbarOffsetPx = v }
+                    }
+                }
+                return Velocity.Zero
+            }
         }
     }
-    LaunchedEffect(state.selectedClass, state.selectedPeriod, state.activeTab) { toolbarOffsetPx = 0f }
+    LaunchedEffect(state.selectedClass, state.selectedPeriod, state.activeTab) { settleJob?.cancel(); toolbarOffsetPx = 0f }
 
     val flaggedCount = state.summary.absent + state.summary.late + state.summary.excused + state.summary.leftClass
     val displayedStudents = remember(state.students, state.filterOnlyFlagged) {
@@ -260,12 +275,12 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                 }
             }
 
-            // نوار پایین دقیقاً در جای اصلی خودش؛ بر اساس مقدار اسکرول انگشت آرام می‌رود پایین و برمی‌گردد بالا
+            // فاصله استاندارد 16dp از پایین صفحه؛ حرکت پیوسته با انگشت + settle نرم
             if (state.activeTab == 0 && state.classes.isNotEmpty()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
+                        .padding(bottom = 16.dp)
                         .graphicsLayer {
                             translationY = toolbarOffsetPx
                             alpha = (1f - (toolbarOffsetPx / maxToolbarOffsetPx)).coerceIn(0f, 1f)

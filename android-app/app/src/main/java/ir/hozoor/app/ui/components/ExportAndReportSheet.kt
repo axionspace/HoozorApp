@@ -1,9 +1,7 @@
 package ir.hozoor.app.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -12,16 +10,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import uniffi.hozoor_core.*
 
-/**
- * پنل نیمه‌باز استاندارد بدون دکمه مزاحم تمام‌صفحه و بدون پرش در انتهای اسکرول:
- * LazyColumn مستقیم درون ModalBottomSheet می‌نشیند تا بدون تداخل با Insets سیستم،
- * هم نیمه‌باز طبیعی بماند و هم تا انتهای لیست نرم و بدون پرش اسکرول شود.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportAndReportSheet(
@@ -37,6 +31,8 @@ fun ExportAndReportSheet(
     onSaveBackupToDevice: () -> Unit, onShareBackupJson: () -> Unit, onRestoreBackupJson: () -> Unit, onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val listState = rememberLazyListState()
+    val scrollGuard = rememberSheetScrollGuard(sheetState, listState)
     var msgMode by remember { mutableIntStateOf(0) }
     var editableText by remember { mutableStateOf("") }
     var contactLabel by remember(recipientName) { mutableStateOf(recipientName.ifBlank { "مدیر" }) }
@@ -52,7 +48,8 @@ fun ExportAndReportSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            state = listState,
+            modifier = Modifier.fillMaxWidth().nestedScroll(scrollGuard),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -62,7 +59,6 @@ fun ExportAndReportSheet(
                     if (report == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
-
             if (!feedbackMessage.isNullOrBlank()) {
                 item(key = "fb") {
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
@@ -70,7 +66,6 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "recipient") {
                 Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -83,12 +78,7 @@ fun ExportAndReportSheet(
                         if (savedContacts.isNotEmpty()) {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(savedContacts, key = { it.id }) { c ->
-                                    InputChip(
-                                        selected = c.phone == recipientPhone,
-                                        onClick = { onSelectSavedContact(c) },
-                                        label = { Text("${c.name} (${toPersianDigits(c.phone.takeLast(4))})") },
-                                        trailingIcon = { IconButton(onClick = { onDeleteSavedContact(c.id) }, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Close, "حذف مخاطب", modifier = Modifier.size(16.dp)) } }
-                                    )
+                                    InputChip(selected = c.phone == recipientPhone, onClick = { onSelectSavedContact(c) }, label = { Text("${c.name} (${toPersianDigits(c.phone.takeLast(4))})") }, trailingIcon = { IconButton(onClick = { onDeleteSavedContact(c.id) }, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Close, "حذف مخاطب", modifier = Modifier.size(16.dp)) } })
                                 }
                             }
                         }
@@ -100,7 +90,6 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "modes") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -116,11 +105,9 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "msg_editor") {
                 OutlinedTextField(value = editableText, onValueChange = { editableText = it }, label = { Text("متن آماده ارسال (قابل ویرایش دستی)") }, minLines = 3, maxLines = 40, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth())
             }
-
             item(key = "send_btns") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -133,14 +120,8 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             if (flaggedStudents.isNotEmpty()) {
-                item(key = "parents_hdr") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HorizontalDivider()
-                        Text("اطلاع‌رسانی مستقیم به اولیا (${toPersianDigits(flaggedStudents.size.toString())} نفر)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                    }
-                }
+                item(key = "parents_hdr") { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { HorizontalDivider(); Text("اطلاع‌رسانی مستقیم به اولیا (${toPersianDigits(flaggedStudents.size.toString())} نفر)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold) } }
                 items(flaggedStudents, key = { "p_${it.studentId}" }) { st ->
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -160,11 +141,9 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "exports") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizontalDivider()
-                    Text("خروجی اکسل و CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    HorizontalDivider(); Text("خروجی اکسل و CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = onExportDailyExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل حضور") }
                         FilledTonalButton(onClick = { showGradeExportPicker = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل نمرات") }
@@ -175,11 +154,9 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "backup") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizontalDivider()
-                    Text("پشتیبان‌گیری کلی (دانش‌آموزان، حضور، نمرات، یادداشت‌ها و برنامه)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    HorizontalDivider(); Text("پشتیبان‌گیری کلی (دانش‌آموزان، حضور، نمرات، یادداشت‌ها و برنامه)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     if (backupStats != null) {
                         Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                             Text("${toPersianDigits(backupStats.studentsCount.toString())} دانش‌آموز • ${toPersianDigits(backupStats.attendanceCount.toString())} حضور • ${toPersianDigits(backupStats.gradesCount.toString())} نمره • ${toPersianDigits(backupStats.notesCount.toString())} یادداشت", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp))
@@ -206,8 +183,7 @@ fun ExportAndReportSheet(
                     Button(onClick = { showGradeExportPicker = false; onExportGradebookByCategory(0L) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                         Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("اکسل کل (همه عناوین)", fontWeight = FontWeight.ExtraBold)
                     }
-                    HorizontalDivider()
-                    Text("خروجی بر اساس عنوان:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider(); Text("خروجی بر اساس عنوان:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(gradeCategories, key = { it.id }) { cat ->
                             Surface(onClick = { showGradeExportPicker = false; onExportGradebookByCategory(cat.id) }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {

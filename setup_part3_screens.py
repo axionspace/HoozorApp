@@ -118,9 +118,7 @@ private fun <T> AnimatedCategoryGrid(title: String, items: List<T>, selected: T,
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -128,15 +126,36 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import uniffi.hozoor_core.*
 
 private val WEEKDAYS_FA = listOf(0 to "شنبه", 1 to "یکشنبه", 2 to "دوشنبه", 3 to "سه‌شنبه", 4 to "چهارشنبه", 5 to "پنج‌شنبه")
 private val PERIOD_LIST = listOf(Period.FIRST to "زنگ اول", Period.SECOND to "زنگ دوم", Period.THIRD to "زنگ سوم", Period.FOURTH to "زنگ چهارم")
+
+/** محافظ اسکرول برای رفع قطعی باگ پرش انتهای لیست در ModalBottomSheet (b/486562294) با حفظ حالت نیمه‌باز */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberSheetScrollGuard(sheetState: SheetState, listState: LazyListState): NestedScrollConnection = remember(sheetState, listState) {
+    object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (sheetState.currentValue != SheetValue.Expanded) return Offset.Zero
+            if (available.y < 0f) return Offset(0f, available.y) // جلوگیری از پرش انتهای لیست
+            val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            if (available.y > 0f && (!atTop || consumed.y != 0f || source == NestedScrollSource.SideEffect)) {
+                return Offset(0f, available.y) // جلوگیری از بسته شدن ناخواسته حین اسکرول به بالا
+            }
+            return Offset.Zero
+        }
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            return if (sheetState.currentValue == SheetValue.Expanded) Velocity(0f, available.y) else Velocity.Zero
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -149,6 +168,8 @@ fun SettingsSheet(
     onClearScheduleSlot: (Int, Period) -> Unit, onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val listState = rememberLazyListState()
+    val scrollGuard = rememberSheetScrollGuard(sheetState, listState)
     var selectedWeekday by remember { mutableIntStateOf(0) }
     var editingBell by remember { mutableStateOf<BellTimeRange?>(null) }
     var pickingSlotPeriod by remember { mutableStateOf<Period?>(null) }
@@ -162,7 +183,8 @@ fun SettingsSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            state = listState,
+            modifier = Modifier.fillMaxWidth().nestedScroll(scrollGuard),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -317,9 +339,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -855,9 +875,7 @@ fun SessionNoteDialog(classTitle: String, dateAndPeriod: String, lastSessionHint
 ''',
     'android-app/app/src/main/java/ir/hozoor/app/ui/components/ExpressiveToolbar.kt': r'''package ir.hozoor.app.ui.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -868,22 +886,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import uniffi.hozoor_core.Period
 
-/** دقیقاً در جای قبلی پایین صفحه (بدون پدینگ اضافی تکراری) با لمس استاندارد 48dp */
+/** ابعاد رسمی Material 3 Expressive FloatingToolbarTokens: ارتفاع قرص 64dp، پدینگ افقی 8dp، فاصله 4dp، FAB گرد 56dp با فاصله 8dp */
 @Composable
 fun ExpressiveAttendanceToolbar(
     selectedPeriod: Period, onResetAllPresent: () -> Unit, onCopyFromPrevious: () -> Unit,
     onAddStudent: () -> Unit, onOpenExportSheet: () -> Unit, onImportFile: () -> Unit, modifier: Modifier = Modifier
 ) {
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shadowElevation = 6.dp, tonalElevation = 4.dp) {
-            Row(modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer, shadowElevation = 6.dp, tonalElevation = 4.dp, modifier = Modifier.height(64.dp)) {
+            Row(modifier = Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 IconButton(onClick = onResetAllPresent) { Icon(Icons.Rounded.DoneAll, "همه حاضر") }
                 IconButton(onClick = onCopyFromPrevious, enabled = selectedPeriod != Period.FIRST) { Icon(Icons.Rounded.ContentCopy, "کپی زنگ قبل") }
                 IconButton(onClick = onAddStudent) { Icon(Icons.Rounded.PersonAdd, "افزودن دانش‌آموز") }
                 IconButton(onClick = onOpenExportSheet) { Icon(Icons.Rounded.Share, "مرکز ارسال، مخاطبین و پشتیبان") }
             }
         }
-        FloatingActionButton(onClick = onImportFile, shape = CircleShape, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+        FloatingActionButton(onClick = onImportFile, shape = CircleShape, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(56.dp)) {
             Icon(Icons.Rounded.UploadFile, "ورود اکسل یا CSV")
         }
     }
@@ -892,9 +910,7 @@ fun ExpressiveAttendanceToolbar(
     'android-app/app/src/main/java/ir/hozoor/app/ui/components/ExportAndReportSheet.kt': r'''package ir.hozoor.app.ui.components
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -903,16 +919,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import uniffi.hozoor_core.*
 
-/**
- * پنل نیمه‌باز استاندارد بدون دکمه مزاحم تمام‌صفحه و بدون پرش در انتهای اسکرول:
- * LazyColumn مستقیم درون ModalBottomSheet می‌نشیند تا بدون تداخل با Insets سیستم،
- * هم نیمه‌باز طبیعی بماند و هم تا انتهای لیست نرم و بدون پرش اسکرول شود.
- */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ExportAndReportSheet(
@@ -928,6 +940,8 @@ fun ExportAndReportSheet(
     onSaveBackupToDevice: () -> Unit, onShareBackupJson: () -> Unit, onRestoreBackupJson: () -> Unit, onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val listState = rememberLazyListState()
+    val scrollGuard = rememberSheetScrollGuard(sheetState, listState)
     var msgMode by remember { mutableIntStateOf(0) }
     var editableText by remember { mutableStateOf("") }
     var contactLabel by remember(recipientName) { mutableStateOf(recipientName.ifBlank { "مدیر" }) }
@@ -943,7 +957,8 @@ fun ExportAndReportSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            state = listState,
+            modifier = Modifier.fillMaxWidth().nestedScroll(scrollGuard),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -953,7 +968,6 @@ fun ExportAndReportSheet(
                     if (report == null) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
-
             if (!feedbackMessage.isNullOrBlank()) {
                 item(key = "fb") {
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
@@ -961,7 +975,6 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "recipient") {
                 Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -974,12 +987,7 @@ fun ExportAndReportSheet(
                         if (savedContacts.isNotEmpty()) {
                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 items(savedContacts, key = { it.id }) { c ->
-                                    InputChip(
-                                        selected = c.phone == recipientPhone,
-                                        onClick = { onSelectSavedContact(c) },
-                                        label = { Text("${c.name} (${toPersianDigits(c.phone.takeLast(4))})") },
-                                        trailingIcon = { IconButton(onClick = { onDeleteSavedContact(c.id) }, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Close, "حذف مخاطب", modifier = Modifier.size(16.dp)) } }
-                                    )
+                                    InputChip(selected = c.phone == recipientPhone, onClick = { onSelectSavedContact(c) }, label = { Text("${c.name} (${toPersianDigits(c.phone.takeLast(4))})") }, trailingIcon = { IconButton(onClick = { onDeleteSavedContact(c.id) }, modifier = Modifier.size(32.dp)) { Icon(Icons.Rounded.Close, "حذف مخاطب", modifier = Modifier.size(16.dp)) } })
                                 }
                             }
                         }
@@ -991,7 +999,6 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "modes") {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1007,11 +1014,9 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "msg_editor") {
                 OutlinedTextField(value = editableText, onValueChange = { editableText = it }, label = { Text("متن آماده ارسال (قابل ویرایش دستی)") }, minLines = 3, maxLines = 40, shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth())
             }
-
             item(key = "send_btns") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1024,14 +1029,8 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             if (flaggedStudents.isNotEmpty()) {
-                item(key = "parents_hdr") {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        HorizontalDivider()
-                        Text("اطلاع‌رسانی مستقیم به اولیا (${toPersianDigits(flaggedStudents.size.toString())} نفر)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold)
-                    }
-                }
+                item(key = "parents_hdr") { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { HorizontalDivider(); Text("اطلاع‌رسانی مستقیم به اولیا (${toPersianDigits(flaggedStudents.size.toString())} نفر)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold) } }
                 items(flaggedStudents, key = { "p_${it.studentId}" }) { st ->
                     Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
                         Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1051,11 +1050,9 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "exports") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizontalDivider()
-                    Text("خروجی اکسل و CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    HorizontalDivider(); Text("خروجی اکسل و CSV", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = onExportDailyExcel, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل حضور") }
                         FilledTonalButton(onClick = { showGradeExportPicker = true }, modifier = Modifier.weight(1f)) { Icon(Icons.Rounded.Grade, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("اکسل نمرات") }
@@ -1066,11 +1063,9 @@ fun ExportAndReportSheet(
                     }
                 }
             }
-
             item(key = "backup") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    HorizontalDivider()
-                    Text("پشتیبان‌گیری کلی (دانش‌آموزان، حضور، نمرات، یادداشت‌ها و برنامه)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    HorizontalDivider(); Text("پشتیبان‌گیری کلی (دانش‌آموزان، حضور، نمرات، یادداشت‌ها و برنامه)", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     if (backupStats != null) {
                         Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
                             Text("${toPersianDigits(backupStats.studentsCount.toString())} دانش‌آموز • ${toPersianDigits(backupStats.attendanceCount.toString())} حضور • ${toPersianDigits(backupStats.gradesCount.toString())} نمره • ${toPersianDigits(backupStats.notesCount.toString())} یادداشت", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(10.dp))
@@ -1097,8 +1092,7 @@ fun ExportAndReportSheet(
                     Button(onClick = { showGradeExportPicker = false; onExportGradebookByCategory(0L) }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp)) {
                         Icon(Icons.Rounded.TableChart, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("اکسل کل (همه عناوین)", fontWeight = FontWeight.ExtraBold)
                     }
-                    HorizontalDivider()
-                    Text("خروجی بر اساس عنوان:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    HorizontalDivider(); Text("خروجی بر اساس عنوان:", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         items(gradeCategories, key = { it.id }) { cat ->
                             Surface(onClick = { showGradeExportPicker = false; onExportGradebookByCategory(cat.id) }, shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.fillMaxWidth()) {
@@ -1406,6 +1400,7 @@ import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -1426,19 +1421,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.hozoor.app.ui.components.*
 import ir.hozoor.app.ui.state.AttendanceViewModel
 import ir.hozoor.app.ui.theme.StatusColors
 import ir.hozoor.app.util.FileShareHelper
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import uniffi.hozoor_core.*
 
 private val IMPORT_MIMES = arrayOf(
@@ -1452,6 +1448,7 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
 
     var showExportSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
@@ -1465,19 +1462,31 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
     var showDeleteClassDialog by remember { mutableStateOf(false) }
     var pendingBackupBytes by remember { mutableStateOf<ByteArray?>(null) }
 
-    // حرکت دقیق و پیوسته نوار ابزار هم‌گام با اسکرول انگشت (بدون پرش و انیمیشن اضافی!)
-    val maxToolbarOffsetPx = with(LocalDensity.current) { 100.dp.toPx() }
+    // رفتار استاندارد exitAlwaysScrollBehavior: حرکت پیکسل‌به‌پیکسل با انگشت + تراز خودکار هنگام رها کردن وسط راه
+    val maxToolbarOffsetPx = with(LocalDensity.current) { 96.dp.toPx() }
     var toolbarOffsetPx by remember { mutableFloatStateOf(0f) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
     val dailyListState = rememberLazyListState()
     val toolbarScrollConn = remember(maxToolbarOffsetPx) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                settleJob?.cancel()
                 toolbarOffsetPx = (toolbarOffsetPx - available.y).coerceIn(0f, maxToolbarOffsetPx)
                 return Offset.Zero
             }
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (toolbarOffsetPx > 1f && toolbarOffsetPx < maxToolbarOffsetPx - 1f) {
+                    val target = if (toolbarOffsetPx > maxToolbarOffsetPx * 0.45f) maxToolbarOffsetPx else 0f
+                    settleJob?.cancel()
+                    settleJob = scope.launch {
+                        animate(toolbarOffsetPx, target, animationSpec = tween(160)) { v, _ -> toolbarOffsetPx = v }
+                    }
+                }
+                return Velocity.Zero
+            }
         }
     }
-    LaunchedEffect(state.selectedClass, state.selectedPeriod, state.activeTab) { toolbarOffsetPx = 0f }
+    LaunchedEffect(state.selectedClass, state.selectedPeriod, state.activeTab) { settleJob?.cancel(); toolbarOffsetPx = 0f }
 
     val flaggedCount = state.summary.absent + state.summary.late + state.summary.excused + state.summary.leftClass
     val displayedStudents = remember(state.students, state.filterOnlyFlagged) {
@@ -1660,12 +1669,12 @@ fun AttendanceScreen(viewModel: AttendanceViewModel, isDarkTheme: Boolean) {
                 }
             }
 
-            // نوار پایین دقیقاً در جای اصلی خودش؛ بر اساس مقدار اسکرول انگشت آرام می‌رود پایین و برمی‌گردد بالا
+            // فاصله استاندارد 16dp از پایین صفحه؛ حرکت پیوسته با انگشت + settle نرم
             if (state.activeTab == 0 && state.classes.isNotEmpty()) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
+                        .padding(bottom = 16.dp)
                         .graphicsLayer {
                             translationY = toolbarOffsetPx
                             alpha = (1f - (toolbarOffsetPx / maxToolbarOffsetPx)).coerceIn(0f, 1f)

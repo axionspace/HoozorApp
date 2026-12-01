@@ -3,9 +3,7 @@ package ir.hozoor.app.ui.components
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -13,15 +11,36 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import uniffi.hozoor_core.*
 
 private val WEEKDAYS_FA = listOf(0 to "شنبه", 1 to "یکشنبه", 2 to "دوشنبه", 3 to "سه‌شنبه", 4 to "چهارشنبه", 5 to "پنج‌شنبه")
 private val PERIOD_LIST = listOf(Period.FIRST to "زنگ اول", Period.SECOND to "زنگ دوم", Period.THIRD to "زنگ سوم", Period.FOURTH to "زنگ چهارم")
+
+/** محافظ اسکرول برای رفع قطعی باگ پرش انتهای لیست در ModalBottomSheet (b/486562294) با حفظ حالت نیمه‌باز */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun rememberSheetScrollGuard(sheetState: SheetState, listState: LazyListState): NestedScrollConnection = remember(sheetState, listState) {
+    object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (sheetState.currentValue != SheetValue.Expanded) return Offset.Zero
+            if (available.y < 0f) return Offset(0f, available.y) // جلوگیری از پرش انتهای لیست
+            val atTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+            if (available.y > 0f && (!atTop || consumed.y != 0f || source == NestedScrollSource.SideEffect)) {
+                return Offset(0f, available.y) // جلوگیری از بسته شدن ناخواسته حین اسکرول به بالا
+            }
+            return Offset.Zero
+        }
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            return if (sheetState.currentValue == SheetValue.Expanded) Velocity(0f, available.y) else Velocity.Zero
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,6 +53,8 @@ fun SettingsSheet(
     onClearScheduleSlot: (Int, Period) -> Unit, onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val listState = rememberLazyListState()
+    val scrollGuard = rememberSheetScrollGuard(sheetState, listState)
     var selectedWeekday by remember { mutableIntStateOf(0) }
     var editingBell by remember { mutableStateOf<BellTimeRange?>(null) }
     var pickingSlotPeriod by remember { mutableStateOf<Period?>(null) }
@@ -47,7 +68,8 @@ fun SettingsSheet(
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         LazyColumn(
-            modifier = Modifier.fillMaxWidth(),
+            state = listState,
+            modifier = Modifier.fillMaxWidth().nestedScroll(scrollGuard),
             contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 2.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
